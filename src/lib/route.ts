@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const ROUTES = ['home', 'play', 'game', 'analysis', 'review', 'puzzles', 'solve', 'rush', 'battle', 'leaders', 'learn', 'lesson', 'endgames', 'drill', 'coaches', 'insights', 'library', 'friend', 'preferences'] as const;
+export const ROUTES = ['home', 'play', 'game', 'analysis', 'review', 'puzzles', 'solve', 'daily', 'playcoach', 'rush', 'battle', 'leaders', 'learn', 'lesson', 'endgames', 'drill', 'coaches', 'insights', 'library', 'friend', 'preferences'] as const;
 export type Route = (typeof ROUTES)[number];
 const parts = () => location.hash.slice(1).split('/');
 const read = (): Route => { const h = parts()[0] as Route; return ROUTES.includes(h) ? h : 'home'; };

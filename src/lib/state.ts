@@ -28,6 +28,8 @@ export const SPEED_MS = { off: 0, fast: 100, normal: 180, slow: 380 };
 /* ---------- Live game ---------- */
 export interface LiveGame {
   id: string; mode: 'bot' | 'pass'; level: number; you: Color; tc: string;
+  /** The coach comments as you play. */
+  coach?: boolean;
   startFen?: string; moves: string[];
   /** Milliseconds left, after each move. Index 0 is the start. Empty when there is no clock. */
   clock: { w: number; b: number }[];

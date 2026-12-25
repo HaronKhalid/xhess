@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { Board } from '../components/Board';
+import { Board, type Arrow } from '../components/Board';
+import { EvalBar } from '../components/EvalBar';
+import { Focus, Tool, usePhone } from '../components/Focus';
+import { judgeMove, onMine, onYours, type Eval } from '../lib/coachplay';
 import { BotFace, PersonFace, type Mood } from '../components/BotFace';
 import { Clock, formatClock } from '../components/Clock';
 import { Dialog } from '../components/Dialog';
@@ -19,13 +22,13 @@ import { winFor } from '../lib/score';
 import { play, soundFor } from '../lib/sound';
 import { live, reviewing, startGame, useOpenings, type LiveGame as Live } from '../lib/state';
 import { mainline, splitUci, treeFromMoves } from '../lib/tree';
-import type { Color, Result } from '../lib/types';
+import type { Color, Label, Result } from '../lib/types';
 
 export const tcName = (tc: string) => (tc === 'none' ? 'No clock' : tc);
 const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', agreement: 'by agreement' };
 export const reasonText = (r: string) => REASON[r] ?? 'by ' + r;
 
-export const opponentName = (g: Live) => (g.mode === 'bot' ? BOTS[g.level - 1].name : 'Black');
+export const opponentName = (g: Live) => (g.coach ? 'Coach' : g.mode === 'bot' ? BOTS[g.level - 1].name : 'Black');
 
 export function LiveGame() {
   const { game } = live.use();
@@ -50,19 +53,21 @@ function Table({ g }: { g: Live }) {
   const at = Math.min(ply, g.moves.length), end = line[line.length - 1], node = line[at];
   const turn = end.fen.split(' ')[1] as Color, over = g.result !== '*';
   const bot = g.mode === 'bot' ? BOTS[g.level - 1] : null;
+  const phone = usePhone();
+  const [paused, setPaused] = useState(false), [options, setOptions] = useState(false);
   const engineSide = g.mode === 'bot' && turn !== g.you && !over;
   const orient: Color = (g.you === 'w') !== g.flipped ? 'w' : 'b';
   const setGame = (p: Partial<Live>) => live.set((s) => ({ game: s.game && { ...s.game, ...p } }));
 
   /* ----- clock ----- */
-  const timed = g.clock.length > 0, running = timed && !over && g.moves.length > 0;
+  const timed = g.clock.length > 0, running = timed && !over && !paused && g.moves.length > 0;
   const since = useRef(performance.now());
   const [, tick] = useState(0);
   /** Time on the live clock, even while looking back at earlier moves. */
   const now = (c: Color) => (g.clock[g.clock.length - 1]?.[c] ?? 0) - (running && c === turn ? g.spent + performance.now() - since.current : 0);
   const left = (c: Color) => {
     const base = g.clock[Math.min(at === g.moves.length ? g.clock.length - 1 : at, g.clock.length - 1)]?.[c] ?? 0;
-    return at === g.moves.length && running && c === turn ? base - g.spent - (performance.now() - since.current) : base;
+    return at === g.moves.length && !over && g.moves.length > 0 && c === turn ? base - g.spent - (running ? performance.now() - since.current : 0) : base;
   };
   useEffect(() => {
     since.current = performance.now();
@@ -118,7 +123,7 @@ function Table({ g }: { g: Live }) {
 
   const commitRef = useRef(commit); commitRef.current = commit;
   useEffect(() => {
-    if (!engineSide) return;
+    if (!engineSide || paused) return;
     const ac = new AbortController(), e = BOTS[g.level - 1].engine, history = { startFen: g.startFen, moves: g.moves }, began = performance.now();
     setError(false);
     (async () => {
@@ -140,7 +145,36 @@ function Table({ g }: { g: Live }) {
       } catch { if (!ac.signal.aborted) setError(true); }
     })();
     return () => ac.abort();
-  }, [engineSide, end.fen, g.id, attempt]);
+  }, [engineSide, end.fen, g.id, attempt, paused]);
+
+  /* ----- coach ----- */
+  const [evals, setEvals] = useState<Record<string, Eval>>({});
+  const asked = useRef(new Set<string>());
+  /** The engine's view of a position, worked out once. */
+  const evaluate = async (fen: string) => {
+    if (asked.current.has(fen)) return;
+    asked.current.add(fen);
+    const c = new Chess(fen);
+    if (c.isGameOver()) { setEvals((x) => ({ ...x, [fen]: { score: c.isCheckmate() ? { mate: c.turn() === 'w' ? -999 : 999 } : { cp: 0 } } })); return; }
+    try {
+      const r = await engine.run({ fen, limit: 'depth 12' });
+      if (r.lines[0]) setEvals((x) => ({ ...x, [fen]: { score: r.lines[0].score, best: r.lines[0].pv[0] } }));
+    } catch { asked.current.delete(fen); }
+  };
+  useEffect(() => { if (g.coach) line.slice(-3).forEach((n) => evaluate(n.fen)); }, [end.fen, g.coach]);
+  const [hint, setHint] = useState<string | null>(null);
+  const showHint = async () => { setHint(end.fen); if (!evals[end.fen]) { asked.current.delete(end.fen); await evaluate(end.fen); } };
+  const hintMove = hint === end.fen && at === g.moves.length && !over ? evals[end.fen]?.best : undefined;
+  const arrows: Arrow[] = hintMove ? [{ from: hintMove.slice(0, 2), to: hintMove.slice(2, 4), kind: 'best' }] : [];
+  // The latest move of yours, and the latest of the coach's.
+  const mineAt = turn === g.you ? g.moves.length - 1 : g.moves.length, theirsAt = turn === g.you ? g.moves.length : g.moves.length - 1;
+  const before = evals[line[mineAt - 1]?.fen ?? ''], after = evals[line[mineAt]?.fen ?? ''];
+  const label: Label | null = g.coach && mineAt > 0 && before && after ? (line[mineAt].san.endsWith('#') ? 'best' : judgeMove(before, after, line[mineAt].uci, g.you)) : null;
+  const said = !g.coach ? [] : !g.moves.length ? ['Let’s play. Move when you’re ready and I’ll talk you through it.'] : [
+    label ? onYours(label, line[mineAt].san, line[mineAt - 1].fen, before!, line[mineAt].fen, mineAt) : '',
+    theirsAt > 0 && turn === g.you ? onMine(end.san, end.fen, theirsAt) : '',
+  ].filter(Boolean);
+  const badge = label && at === g.moves.length && (mineAt === at || line[at].uci.slice(2, 4) !== line[mineAt].uci.slice(2, 4)) ? { square: line[mineAt].uci.slice(2, 4), label } : null;
 
   const canUndo = !over && g.moves.length > (g.mode === 'pass' ? 0 : g.you === 'w' ? 0 : 1);
   const takeBack = () => {
@@ -175,13 +209,13 @@ function Table({ g }: { g: Live }) {
     const name = g.mode === 'pass' ? (c === 'w' ? 'White' : 'Black') : mine ? 'You' : opponentName(g);
     return (
       <PlayerBar key={c} name={name} color={c} fen={node.fen} active={!over && turn === c}
-        face={g.mode === 'pass' ? <PersonFace initial={c === 'w' ? 'W' : 'B'} tone={c} /> : mine ? <PersonFace initial="Y" /> : <BotFace bot={bot!} mood={mood} />}
-        note={!mine && engineSide && c === turn ? <span className="thinking"><i /><i /><i />thinking</span> : !mine && bot ? bot.title : undefined}
+        face={g.mode === 'pass' ? <PersonFace initial={c === 'w' ? 'W' : 'B'} tone={c} /> : mine ? <PersonFace initial="Y" /> : <BotFace bot={g.coach ? BOTS[3] : bot!} mood={mood} />}
+        note={!mine && engineSide && c === turn ? <span className="thinking"><i /><i /><i />thinking</span> : !mine && bot && !g.coach ? bot.title : undefined}
         clock={timed ? <Clock ms={left(c)} active={!over && turn === c && g.moves.length > 0} low={isLow(c)} label={`${name} clock`} /> : undefined} />
     );
   };
   const review = () => { reviewing.set({ id: g.id, ply: 0 }); go('review'); };
-  const rematch = () => { startGame({ mode: g.mode, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc }); };
+  const rematch = () => { startGame({ mode: g.mode, coach: g.coach, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc }); };
 
   const moves = (
     <div className="stack fill">
@@ -191,6 +225,16 @@ function Table({ g }: { g: Live }) {
       <TypeMove disabled={over || engineSide} onMove={(san) => { try { commit(new Chess(end.fen).move(san).lan); return true; } catch { return false; } }} />
     </div>
   );
+  const board = (
+    <Board fen={node.fen} orientation={orient} lastMove={node.uci} arrows={arrows} badge={badge} movable={over || paused || at !== g.moves.length ? null : g.mode === 'pass' ? 'both' : g.you} onMove={commit}>
+      {!over && at !== g.moves.length && <button className="back-to-live" onClick={steps.last}>Back to the game</button>}
+      {paused && <button className="paused" onClick={() => setPaused(false)}><Icon name="clock" size={32} />Paused. Tap to resume</button>}
+    </Board>
+  );
+  const coachBubbles = g.coach && (
+    <div className="rv-say coachline" aria-live="polite"><BotFace bot={BOTS[3]} size={56} mood="glad" /><div className="bubbles">{said.length ? said.map((t) => <p key={t} className="bubble">{t}</p>) : <p className="bubble">Let me think about that.</p>}</div></div>
+  );
+  const resign = () => { setOptions(false); setConfirm('resign'); };
   const talk = (
     <div className="stack fill">
       {bot && <div className="bot-card"><BotFace bot={bot} size={56} mood={mood} /><div><b>{bot.name}, {bot.title.toLowerCase()} level</b><p>{bot.bio}</p></div></div>}
@@ -200,14 +244,29 @@ function Table({ g }: { g: Live }) {
   );
   return (
     <>
-      <GameLayout title={`Game against ${opponentName(g)}`} top={bar(orient === 'w' ? 'b' : 'w')} bottom={bar(orient)}
-        board={
-          <Board fen={node.fen} orientation={orient} lastMove={node.uci} movable={over || at !== g.moves.length ? null : g.mode === 'pass' ? 'both' : g.you} onMove={commit}>
-            {!over && at !== g.moves.length && <button className="back-to-live" onClick={steps.last}>Back to the game</button>}
-          </Board>
-        }
+      {phone ? (
+        <Focus title={g.coach ? 'Play coach' : g.mode === 'pass' ? 'Pass and play' : opponentName(g)} onBack={() => go('home')}
+          action={<button className="iconbtn" aria-label="Flip board" onClick={steps.flip}><Icon name="flip" /></button>}
+          top={<>{g.coach && <EvalBar score={evals[end.fen]?.score} orientation={orient} />}{coachBubbles}
+            {error && <div className="inline-error" role="alert"><Icon name="warn" /><p>The engine didn’t start.</p><button className="btn small" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}</>}
+          above={g.coach ? undefined : bar(orient === 'w' ? 'b' : 'w')} board={board} below={g.coach ? undefined : bar(orient)}
+          under={<>
+            <button className="iconbtn" aria-label="Previous move" disabled={at === 0} onClick={steps.prev}><Icon name="prev" /></button>
+            <div>{g.moves.length ? line.slice(1).map((n, i) => <button key={n.id} aria-current={i + 1 === at || undefined} onClick={() => setPly(i + 1)}>{i % 2 === 0 && <i className="num">{i / 2 + 1}.</i>}{n.san}</button>).slice(Math.max(0, at - 5), at + 3) : <span className="dim">{opening?.[1] ?? 'White starts'}</span>}</div>
+            <button className="iconbtn" aria-label="Next move" disabled={at === g.moves.length} onClick={steps.next}><Icon name="next" /></button>
+          </>}
+          tools={<>
+            <Tool icon="more" name="Options" onClick={() => setOptions(true)} />
+            {over ? <><Tool icon="retry" name="Rematch" onClick={rematch} /><Tool icon="insights" name="Review game" primary disabled={g.moves.length < 2} onClick={review} /></>
+              : g.mode === 'pass' ? <><Tool icon="clock" name={paused ? 'Resume' : 'Pause'} on={paused} disabled={!timed || !g.moves.length} onClick={() => setPaused(!paused)} /><Tool icon="undo" name="Undo" disabled={!canUndo} onClick={takeBack} /><Tool icon="flag" name="Resign" onClick={resign} /></>
+                : <><Tool icon="flag" name="Resign" onClick={resign} /><Tool icon="bulb" name="Hint" on={!!hintMove} disabled={engineSide || at !== g.moves.length} onClick={showHint} /><Tool icon="undo" name="Undo" disabled={!canUndo} onClick={takeBack} /></>}
+          </>} />
+      ) : <GameLayout title={`Game against ${opponentName(g)}`} top={bar(orient === 'w' ? 'b' : 'w')} bottom={bar(orient)} board={board}
+        bar={g.coach ? <EvalBar score={evals[end.fen]?.score} orientation={orient} /> : undefined}
         panel={
           <>
+            {coachBubbles}
+            {g.coach && !over && <div className="coach-hint"><button className="btn" onClick={showHint} disabled={engineSide}><Icon name="bulb" />Hint</button></div>}
             <SwipeTabs label="Game panel" tabs={[{ id: 'moves', name: 'Moves', body: moves }, { id: 'table', name: 'Table', body: talk }]} />
             <div className="controls">
               <StepButtons s={steps} atStart={at === 0} atEnd={at === g.moves.length} />
@@ -219,7 +278,16 @@ function Table({ g }: { g: Live }) {
             </div>
             <p className="sr" aria-live="polite">{end.san && `${turn === 'w' ? 'Black' : 'White'} played ${end.san}`}{myLow && '. You are low on time'}</p>
           </>
-        } />
+        } />}
+      <Dialog open={options} onClose={() => setOptions(false)} title="Options" className="sheet">
+        <div className="dialog-acts col">
+          {!over && <button className="btn" disabled={asking || g.moves.length < 2} onClick={() => { setOptions(false); setConfirm('draw'); }}><Icon name="draw" />{g.mode === 'pass' ? 'Agree a draw' : 'Offer a draw'}</button>}
+          {!over && <button className="btn" onClick={resign}><Icon name="flag" />Resign</button>}
+          {g.mode === 'pass' && <button className="btn" aria-pressed={passFlip} onClick={() => setPassFlip(!passFlip)}><Icon name="swap" />Turn board each move: {passFlip ? 'on' : 'off'}</button>}
+          <button className="btn" onClick={() => go('play')}><Icon name="play" />New game</button>
+        </div>
+        {chat.length > 0 && !g.coach && <div className="talk">{chat.slice(-3).map((c, i) => <p key={i} className={c.who}>{c.text}</p>)}</div>}
+      </Dialog>
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm === 'resign' ? 'Resign this game?' : g.mode === 'pass' ? 'Call it a draw?' : 'Offer a draw?'}>
         <p>{confirm === 'resign' ? `${g.mode === 'pass' ? (turn === 'w' ? 'Black' : 'White') : opponentName(g)} wins, and you can review the game straight away.` : g.mode === 'pass' ? 'Both players agree to share the point.' : `${opponentName(g)} will think about the position before answering.`}</p>
         <div className="dialog-acts"><button className="btn" onClick={() => setConfirm(null)}>Keep playing</button>
@@ -227,9 +295,9 @@ function Table({ g }: { g: Live }) {
       </Dialog>
       <Dialog open={over && showEnd} onClose={() => setShowEnd(false)} className={`ending ${g.mode === 'pass' || won ? 'win' : won === null ? 'draw' : 'loss'}`}
         title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${g.result === '1-0' ? 'White' : 'Black'} wins` : won ? 'You won' : `${opponentName(g)} won`}>
-        <div className="ending-art">{bot ? <BotFace bot={bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
+        <div className="ending-art">{bot ? <BotFace bot={g.coach ? BOTS[3] : bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
         <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {Math.ceil(g.moves.length / 2)} moves</p>
-        {bot && <p className="quote">“{won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}
+        {bot && <p className="quote">“{g.coach ? (won ? 'Well played. Let’s look at what you did right.' : 'Good game. Let’s review it and find one thing to improve.') : won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}
         <div className="dialog-acts col"><button className="btn primary big" onClick={review} disabled={g.moves.length < 2}><Icon name="insights" />Review game</button><div className="two"><button className="btn" onClick={rematch}>Rematch</button><button className="btn" onClick={() => go('play')}>New opponent</button></div></div>
       </Dialog>
     </>

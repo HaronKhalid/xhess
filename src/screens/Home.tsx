@@ -5,6 +5,8 @@ import { Icon } from '../components/Icon';
 import { GameRow } from '../components/GameRow';
 import { LoadError } from '../components/States';
 import { StatTiles } from '../components/StatTiles';
+import { daily, dailyStreak } from '../lib/daily';
+import { dayKey } from '../lib/training';
 import { PER_LEVEL, puzzleLevel } from '../lib/progress';
 import { LearnBar, Recommended } from '../components/Train';
 import { BOTS } from '../lib/bots';
@@ -19,6 +21,7 @@ export function Home() {
   const { game: g } = live.use();
   const { games, error, retry } = useGames();
   const p = puzzleStats.use();
+  const solvedToday = !!daily.use().solved[dayKey()];
   const on = g && g.result === '*';
   const end = useMemo(() => { const l = g ? mainline(treeFromMoves(g.moves, g.startFen)) : []; return l[l.length - 1]; }, [g]);
   const turn = end?.fen.split(' ')[1], mine = g && (g.mode === 'pass' || turn === g.you);
@@ -50,6 +53,7 @@ export function Home() {
           <div className="track" aria-hidden="true"><i style={{ width: `${(puzzleLevel(p.done.length).into / PER_LEVEL) * 100}%` }} /></div></div>
         <button className="btn" onClick={() => go('solve')}>Solve</button>
       </section>
+      <button className="daily-card" onClick={() => go('daily')}><Icon name="target" size={28} /><span><b>Daily puzzle</b><small>{solvedToday ? 'Solved today' : 'A new one every day'}</small></span><em className="num"><Icon name="flame" size={18} />{dailyStreak()}</em></button>
       <StatTiles />
       <LearnBar />
       <Recommended />

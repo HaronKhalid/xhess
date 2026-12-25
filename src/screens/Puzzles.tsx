@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from '../components/Board';
+import { BotFace } from '../components/BotFace';
+import { Focus, Tool, usePhone } from '../components/Focus';
+import { BOTS } from '../lib/bots';
+import { PER_LEVEL, puzzleLevel } from '../lib/progress';
 import { GameLayout, useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
 import { Empty, LoadError, Loading } from '../components/States';
@@ -35,7 +39,7 @@ function Session({ theme }: { theme?: string }) {
 
 type Phase = 'intro' | 'solve' | 'reply' | 'wrong' | 'solved' | 'shown';
 function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void }) {
-  const s = puzzleStats.use();
+  const s = puzzleStats.use(), phone = usePhone();
   const [moves, setMoves] = useState<string[]>([]);   // setup move, then the solution so far
   const [phase, setPhase] = useState<Phase>('intro');
   const [bad, setBad] = useState<string | null>(null);
@@ -86,10 +90,22 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
   const [title, text] = phase === 'intro' ? [`${sideName} to play`, 'Watch the last move.'] : phase === 'wrong' ? ['Not that one', 'It lets your opponent off the hook. Look again.']
     : phase === 'solved' ? [clean.current ? 'Solved' : 'Got there', `${p.theme}: ${sans.join(' ')}`] : phase === 'shown' ? ['Here’s how it goes', `${p.theme}: ${sans.join(' ')}`]
       : step > 0 ? ['Keep going', 'Good. There’s more to find.'] : [`${sideName} to play`, 'Find the move that wins.'];
+  const board = <div className={`shaker ${phase}`}><Board fen={c.fen()} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={phase === 'solve' ? side : null} onMove={onMove} lastMove={bad ?? moves[moves.length - 1]} arrows={arrows} hints={hint === 1 && want ? [want.slice(0, 2)] : []} badge={bad ? { square: bad.slice(2, 4), label: 'mistake' } : phase === 'solved' ? { square: moves[moves.length - 1].slice(2, 4), label: 'best' } : null} /></div>;
+  if (phone) {
+    const { level, into } = puzzleLevel(s.done.length);
+    return (
+      <Focus title={theme ? THEMES[theme] : `Puzzles, level ${level}`} onBack={() => go('puzzles')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
+        top={<div className="rv-say coachline" aria-live="assertive"><BotFace bot={BOTS[3]} size={56} mood="glad" /><section className={`bubble${phase === 'solved' ? ' ok' : phase === 'wrong' ? ' bad' : ''}`}><header><i className={`turn-sq ${side}`} /><h2>{title}</h2></header><p className="num">{text}</p></section></div>}
+        board={board}
+        under={<div className="focus-score"><b className="num">{s.rating}{delta !== null && <em className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : '−'}{Math.abs(delta)}</em>}</b><span className="track" aria-hidden="true"><i className="hot" style={{ width: `${(into / PER_LEVEL) * 100}%` }} /></span><span className="num"><Icon name="flame" size={18} />{s.streak}</span><small className="num">Puzzle {p.rating}</small></div>}
+        tools={over ? <><Tool icon="analyse" name="Analyse" onClick={() => openPuzzle(p)} /><Tool icon="next" name="Next puzzle" primary onClick={next} /></>
+          : <><Tool icon="bulb" name={hint === 1 ? 'Show move' : 'Hint'} on={hint > 0} disabled={phase !== 'solve' || hint === 2} onClick={() => setHint(Math.min(2, hint + 1))} /><Tool icon="eye" name="Solution" disabled={phase === 'intro' || phase === 'reply'} onClick={showSolution} /></>} />
+    );
+  }
   return (
     <GameLayout title="Puzzle" top={<div className="puzzle-top"><span className="num">Puzzle rated {p.rating}</span><button className="textbtn" onClick={() => go('puzzles')}>{theme ? THEMES[theme] : 'All puzzles'}</button></div>}
       bottom={<div className="puzzle-top"><span className={`turn ${side}`}><i />{over ? 'Finished' : `You play ${sideName}`}</span><button className="iconbtn" aria-label="Flip board (F)" onClick={() => setFlip(!flip)}><Icon name="flip" /></button></div>}
-      board={<div className={`shaker ${phase}`}><Board fen={c.fen()} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={phase === 'solve' ? side : null} onMove={onMove} lastMove={bad ?? moves[moves.length - 1]} arrows={arrows} hints={hint === 1 && want ? [want.slice(0, 2)] : []} badge={bad ? { square: bad.slice(2, 4), label: 'mistake' } : phase === 'solved' ? { square: moves[moves.length - 1].slice(2, 4), label: 'best' } : null} /></div>}
+      board={board}
       panel={
         <div className="stack puzzle-panel">
           {theme && <p className="hint-text">Theme practice doesn’t change your rating.</p>}

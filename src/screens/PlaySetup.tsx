@@ -42,6 +42,7 @@ export function PlaySetup() {
       <header className="page-head"><h1>Play bots</h1><p className="num dim">{beaten.size} of {BOTS.length} beaten</p></header>
       <div className="journey-grid">
         <div className="bot-list">
+          <button className="tile" onClick={() => go('playcoach')}><span className="tile-art"><BotFace bot={BOTS[3]} size={44} /></span><span className="tile-text"><b>Play coach</b><small>Comments, hints and undo as you play</small></span></button>
           <section className="chosen" aria-live="polite">
             <BotFace bot={bot} size={104} mood="glad" />
             <div><p className="bubble">{bot.lines.hello}</p><h2>{bot.name} <small>{bot.strength}</small></h2><p>{bot.bio}</p></div>

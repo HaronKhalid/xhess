@@ -33,6 +33,7 @@ export function PuzzleHub() {
         </section>
         <div className="journey-side">
           <div className="modes">
+            <Tile icon="target" name="Daily puzzle" note="Five hearts, one a day" to="daily" />
             <Tile icon="bolt" name="Puzzle rush" note={best ? `Your best is ${best}` : 'Beat the clock, three misses and out'} to="rush" />
             <Tile icon="swords" name="Puzzle battle" note={wins ? `${wins} won so far` : 'Race one of the bots'} to="battle" />
             <Tile icon="trophy" name="Leaderboard" note="Your best runs" to="leaders" />

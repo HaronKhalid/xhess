@@ -5,6 +5,8 @@ import { go, useRoute, type Route } from './lib/route';
 import { settings, SPEED_MS } from './lib/state';
 import { Analysis } from './screens/Analysis';
 import { Coaches } from './screens/Coaches';
+import { Daily } from './screens/Daily';
+import { PlayCoach } from './screens/PlayCoach';
 import { Drill } from './screens/Drill';
 import { Friend } from './screens/Friend';
 import { Home } from './screens/Home';
@@ -21,9 +23,9 @@ import { Puzzles } from './screens/Puzzles';
 import { Battle, Rush } from './screens/Race';
 import { Review } from './screens/Review';
 
-const SCREENS: Record<Route, () => React.ReactNode> = { home: Home, play: PlaySetup, game: LiveGame, analysis: Analysis, review: Review, puzzles: PuzzleHub, solve: Puzzles, rush: Rush, battle: Battle, leaders: Leaders, learn: Learn, lesson: Lesson, endgames: Endgames, drill: Drill, coaches: Coaches, insights: Insights, library: Library, friend: Friend, preferences: Preferences };
+const SCREENS: Record<Route, () => React.ReactNode> = { home: Home, play: PlaySetup, game: LiveGame, daily: Daily, playcoach: PlayCoach, analysis: Analysis, review: Review, puzzles: PuzzleHub, solve: Puzzles, rush: Rush, battle: Battle, leaders: Leaders, learn: Learn, lesson: Lesson, endgames: Endgames, drill: Drill, coaches: Coaches, insights: Insights, library: Library, friend: Friend, preferences: Preferences };
 const NAV: { to: Route; name: string; icon: string; also?: Route[] }[] = [
-  { to: 'home', name: 'Home', icon: 'home' }, { to: 'play', name: 'Play', icon: 'play', also: ['game'] }, { to: 'puzzles', name: 'Puzzles', icon: 'puzzle', also: ['solve', 'rush', 'battle', 'leaders'] }, { to: 'learn', name: 'Learn', icon: 'learn', also: ['lesson', 'endgames', 'drill', 'coaches'] },
+  { to: 'home', name: 'Home', icon: 'home' }, { to: 'play', name: 'Play', icon: 'play', also: ['game', 'playcoach'] }, { to: 'puzzles', name: 'Puzzles', icon: 'puzzle', also: ['solve', 'daily', 'rush', 'battle', 'leaders'] }, { to: 'learn', name: 'Learn', icon: 'learn', also: ['lesson', 'endgames', 'drill', 'coaches'] },
   { to: 'analysis', name: 'Analyse', icon: 'analyse' },  { to: 'library', name: 'Library', icon: 'library', also: ['review'] }, { to: 'insights', name: 'Stats', icon: 'insights' }, { to: 'friend', name: 'Friend', icon: 'friend' }, { to: 'preferences', name: 'Settings', icon: 'settings' },
 ];
 /** The phone bar holds what you do most; the rest sits behind More. */
@@ -52,7 +54,7 @@ export function App() {
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); const m = document.getElementById('main'); if (m) { m.tabIndex = -1; m.focus(); } }}>Skip to the board</a>
       <nav className="side" aria-label="Main"><a className="logo" href="#home" aria-label="Xhess home"><Logo /><span>Xhess</span></a>{NAV.map(item)}</nav>
       <Screen />
-      <nav className="foot" aria-label="Main">{FOOT.map((id) => { const n = NAV.find((x) => x.to === id)!; return item(id === 'home' ? { ...n, also: ['game'] } : n); })}<button aria-haspopup="dialog" aria-current={MORE.some((id) => isOn(NAV.find((x) => x.to === id) ?? { to: id, name: '', icon: '' })) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" size={24} /><span>More</span></button></nav>
+      <nav className="foot" aria-label="Main">{FOOT.map((id) => { const n = NAV.find((x) => x.to === id)!; return item(n); })}<button aria-haspopup="dialog" aria-current={MORE.some((id) => isOn(NAV.find((x) => x.to === id) ?? { to: id, name: '', icon: '' })) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" size={24} /><span>More</span></button></nav>
       <Dialog open={more} onClose={() => setMore(false)} title="More" className="sheet"><ul className="moregrid">{MORE.map((id) => { const n = NAV.find((x) => x.to === id); return <li key={id}><button onClick={() => { setMore(false); go(id); }}><Icon name={n?.icon ?? (id === 'coaches' ? 'coach' : 'trophy')} size={30} /><span>{MORE_NAME[id]}</span></button></li>; })}</ul></Dialog>
     </div>
   );
