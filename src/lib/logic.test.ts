@@ -95,3 +95,11 @@ it('converts games saved by the first release', () => {
   expect(fromV1({ id: 'a', createdAt: 5, white: 'Computer (Club)', black: 'You', result: '1-0', reason: 'Time out', moves: ['e2e4'], startFen: 'x' }))
     .toMatchObject({ id: 'a', date: 5, white: 'Bram', black: 'You', you: 'b', botLevel: 4, reason: 'time' });
 });
+
+describe('a miss', () => {
+  it('is a chance given by the opponent and let go', () => {
+    const r = reviewGame(u('e2e4 e7e5 g1f3'), [ev(0, 'e2e4'), ev(0, 'e7e5'), ev(120, 'd2d4'), ev(0, 'b8c6')], {});
+    expect(r.moves[1].label).toBe('mistake');
+    expect(r.moves[2].label).toBe('miss');
+  });
+});

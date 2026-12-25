@@ -1,23 +1,46 @@
+import { useEffect, useRef } from 'react';
+import { Path, type Step } from '../components/Path';
+import { Icon } from '../components/Icon';
+import { Piece } from '../components/pieces';
 import { Tile } from '../components/Train';
-import { puzzleStats, usePuzzles } from '../lib/state';
+import { puzzleStats, settings, usePuzzles } from '../lib/state';
 import { THEMES } from '../lib/themes';
 import { bestOf, training } from '../lib/training';
+import { puzzleLevel, PER_LEVEL } from '../lib/progress';
 import { go } from '../lib/route';
 
 export function PuzzleHub() {
-  const p = puzzleStats.use(), { runs } = training.use(), { data } = usePuzzles();
+  const p = puzzleStats.use(), { runs } = training.use(), { data } = usePuzzles(), look = settings.use();
   const wins = runs.filter((r) => r.mode === 'battle' && r.score > (r.botScore ?? 0)).length, best = Math.max(bestOf(runs, '3'), bestOf(runs, '5'), bestOf(runs, 'survival'));
+  const { level, into } = puzzleLevel(p.done.length), box = useRef<HTMLDivElement>(null);
+  const top = level + 4, bottom = Math.max(1, level - 3);
+  const steps: Step[] = Array.from({ length: top - bottom + 1 }, (_, i) => top - i).map((n) => ({
+    key: 'l' + n, mark: n === level ? <Piece type="p" color="w" set={look.pieces} style={look.style} /> : n,
+    state: n < level ? 'done' : n === level ? 'now' : 'todo', flag: n === level ? `Level ${level}` : undefined, onClick: n === level ? () => go('solve') : undefined,
+  }));
+  useEffect(() => { const b = box.current, c = b?.querySelector<HTMLElement>('.now'); if (b && c) b.scrollTop = c.offsetTop - b.clientHeight / 2 + c.clientHeight / 2; }, [level]);
   return (
-    <main className="page" id="main">
-      <header className="page-head"><h1>Puzzles</h1>{data && <p className="dim num">{data.length.toLocaleString()} from real games</p>}</header>
-      <div className="tiles big">
-        <Tile icon="puzzle" name="Rated puzzles" note={`You’re rated ${p.rating}${p.streak ? `, ${p.streak} in a row` : ''}`} to="solve" />
-        <Tile icon="bolt" name="Puzzle rush" note={best ? `Your best is ${best}` : 'Beat the clock, three misses and out'} to="rush" />
-        <Tile icon="swords" name="Puzzle battle" note={wins ? `${wins} won so far` : 'Race one of the bots'} to="battle" />
-        <Tile icon="trophy" name="Leaderboard" note="Your best runs" to="leaders" />
+    <main className="page journey" id="main">
+      <header className="page-head"><h1>Puzzles</h1><p className="num dim">Rated {p.rating}{p.streak ? `, ${p.streak} in a row` : ''}</p></header>
+      <div className="journey-grid">
+        <section className="trail puzzles-trail" aria-label="Your puzzle path">
+          <div className="trail-scroll" ref={box}><Path steps={steps} label="Puzzle levels" from={top % 8} /></div>
+          <div className="trail-foot">
+            <div className="bar-h"><span>Level {level}</span><span className="num">{into} of {PER_LEVEL} to level {level + 1}</span></div>
+            <div className="track" aria-hidden="true"><i className="hot" style={{ width: `${(into / PER_LEVEL) * 100}%` }} /></div>
+            <button className="btn primary big" onClick={() => go('solve')}><Icon name="puzzle" />Solve puzzles</button>
+          </div>
+        </section>
+        <div className="journey-side">
+          <div className="modes">
+            <Tile icon="bolt" name="Puzzle rush" note={best ? `Your best is ${best}` : 'Beat the clock, three misses and out'} to="rush" />
+            <Tile icon="swords" name="Puzzle battle" note={wins ? `${wins} won so far` : 'Race one of the bots'} to="battle" />
+            <Tile icon="trophy" name="Leaderboard" note="Your best runs" to="leaders" />
+          </div>
+          <section aria-labelledby="themes-h"><h2 id="themes-h">Practise a theme</h2>{data && <p className="dim num">{data.length.toLocaleString()} puzzles from real games</p>}
+            <div className="themes">{Object.entries(THEMES).map(([id, name]) => { const s = p.themes[id]; return <button key={id} onClick={() => go('solve', id)}><b>{name}</b><small className="num">{s ? `${Math.round((s[0] / s[1]) * 100)}% of ${s[1]}` : 'New'}</small></button>; })}</div></section>
+        </div>
       </div>
-      <section aria-labelledby="themes-h"><h2 id="themes-h">Practise a theme</h2>
-        <div className="themes">{Object.entries(THEMES).map(([id, name]) => { const s = p.themes[id]; return <button key={id} onClick={() => go('solve', id)}><b>{name}</b><small className="num">{s ? `${Math.round((s[0] / s[1]) * 100)}% of ${s[1]}` : 'New'}</small></button>; })}</div></section>
     </main>
   );
 }

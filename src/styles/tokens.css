@@ -28,7 +28,7 @@
   /* Move labels: the glyph is always --label-ink, so it reads on every fill */
   --label-ink: #15171a;
   --l-brilliant: #35bfc0; --l-great: #6fa3e0; --l-best: #58b87c; --l-excellent: #98c070; --l-good: #a9b5aa;
-  --l-book: #c2a180; --l-inaccuracy: #e8c547; --l-mistake: #ea934a; --l-blunder: #e8604f;
+  --l-book: #c2a180; --l-inaccuracy: #e8c547; --l-mistake: #ea934a; --l-miss: #f27a68; --l-blunder: #e8604f;
 
   --hl-check: #e5322d;
 }

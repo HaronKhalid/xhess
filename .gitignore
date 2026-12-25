@@ -4,3 +4,4 @@ dist
 # Local copy of the design export, and 3D models the app does not load
 /xhess/
 *.glb
+*.mp4

@@ -9,7 +9,7 @@ export interface EngineLine { rank: number; depth: number; score: Score; pv: str
 
 export type Label =
   | 'brilliant' | 'great' | 'best' | 'excellent' | 'good'
-  | 'book' | 'inaccuracy' | 'mistake' | 'blunder';
+  | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
 
 export interface GameNode {
   id: string;

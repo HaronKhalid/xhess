@@ -3,7 +3,9 @@ import { useWidth } from '../components/WinGraph';
 import { outcomeFor, reviewOf, when } from '../components/GameRow';
 import { Icon } from '../components/Icon';
 import { Empty, LoadError, Loading } from '../components/States';
-import { isError } from '../lib/coach';
+import { isError, LABEL_ORDER, LABELS } from '../lib/coach';
+import { LabelBadge } from '../components/LabelBadge';
+import { StatTiles } from '../components/StatTiles';
 import { go } from '../lib/route';
 import { reviewing, useGames, useOpenings } from '../lib/state';
 import type { GameRecord, GameReview, MistakeTheme } from '../lib/types';
@@ -26,7 +28,7 @@ export function Insights() {
   const acc = items.map((x) => x.r.accuracy[x.g.you!]), n = items.length;
   const wins = items.filter((x) => x.o === 'win').length;
   const half = Math.floor(n / 2), a1 = avg(acc.slice(0, half)), a2 = avg(acc.slice(half)), diff = a1 !== null && a2 !== null ? a2 - a1 : 0;
-  const head = n < 4 ? 'Insights' : diff > 1 ? `Your accuracy is up ${diff.toFixed(1)} points` : diff < -1 ? `Your accuracy is down ${Math.abs(diff).toFixed(1)} points` : 'Your accuracy is holding steady';
+  const head = n < 4 ? 'Stats' : diff > 1 ? `Your accuracy is up ${diff.toFixed(1)} points` : diff < -1 ? `Your accuracy is down ${Math.abs(diff).toFixed(1)} points` : 'Your accuracy is holding steady';
 
   const openings = new Map<string, { win: number; draw: number; loss: number; acc: number[] }>();
   items.forEach((x) => { const k = x.r.opening?.name.split(':')[0] ?? 'Other'; const e = openings.get(k) ?? { win: 0, draw: 0, loss: 0, acc: [] }; if (x.o !== 'none') e[x.o]++; e.acc.push(x.r.accuracy[x.g.you!]); openings.set(k, e); });
@@ -41,7 +43,15 @@ export function Insights() {
       <header className="page-head"><h1>{head}</h1>
         <div className="filters"><div className="seg" role="group" aria-label="Side">{([['all', 'Both sides'], ['w', 'White'], ['b', 'Black']] as const).map(([v, t]) => <button key={v} aria-pressed={side === v} onClick={() => setSide(v)}>{t}</button>)}</div>
           <div className="seg" role="group" aria-label="Period">{([[0, 'All time'], [30, '30 days']] as const).map(([v, t]) => <button key={v} aria-pressed={span === v} onClick={() => setSpan(v)}>{t}</button>)}</div></div></header>
-      {n < 4 ? <Empty icon="insights" title="Not enough games yet" text={`Insights need at least four reviewed games. ${n ? `You have ${n} with this filter.` : ''}`}><button className="btn primary" onClick={() => go('play')}>Play a game</button></Empty> : <>
+      <StatTiles />
+      {n > 0 && <div className="cards">
+        <section className="card"><h2>Your results</h2>
+          <div className="wdl num">{(['win', 'draw', 'loss'] as const).map((k) => <div key={k}><b>{items.filter((x) => x.o === k).length}</b><span>{k === 'win' ? 'Won' : k === 'draw' ? 'Drawn' : 'Lost'}</span></div>)}</div>
+          <div className="stackbar" aria-hidden="true">{(['win', 'draw', 'loss'] as const).map((k) => { const c = items.filter((x) => x.o === k).length; return c ? <i key={k} className={k} style={{ flexGrow: c }} /> : null; })}</div></section>
+        <section className="card"><h2>Your moves</h2>
+          <ul className="movekinds">{LABEL_ORDER.map((l) => <li key={l}><LabelBadge label={l} size={24} /><b className="num">{items.reduce((s, x) => s + x.r.moves.filter((m) => m.color === x.g.you && m.label === l).length, 0)}</b><span>{LABELS[l].name}</span></li>)}</ul></section>
+      </div>}
+      {n < 4 ? <Empty icon="insights" title={n ? 'More games, more insights' : 'No games yet'} text={`Trends and weak spots appear after four reviewed games. ${n ? `You have ${n} with this filter.` : ''}`}><button className="btn primary" onClick={() => go('play')}>Play a game</button></Empty> : <>
         <div className="figures"><div><b className="num">{avg(acc)!.toFixed(1)}</b><span>average accuracy</span></div><div><b className="num">{Math.round((wins / n) * 100)}%</b><span className="num">won, {wins} of {n} games</span></div><div><b className="num">{Math.max(...acc).toFixed(1)}</b><span>best game</span></div></div>
         <section className="card wide"><h2>Accuracy over time</h2><AccLine items={items} />
           <details><summary>Show as a table</summary><div className="scroll"><table><thead><tr><th>Date</th><th>Opponent</th><th>Result</th><th>Accuracy</th></tr></thead><tbody>{[...items].reverse().map((x) => <tr key={x.g.id}><td>{when(x.g.date)}</td><td>{x.g.you === 'w' ? x.g.black : x.g.white}</td><td>{x.o === 'win' ? 'Won' : x.o === 'loss' ? 'Lost' : 'Draw'}</td><td className="num">{x.r.accuracy[x.g.you!].toFixed(1)}</td></tr>)}</tbody></table></div></details></section>

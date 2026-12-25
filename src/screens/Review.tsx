@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
+import { BotFace } from '../components/BotFace';
+import { BOTS } from '../lib/bots';
 import { Board, type Arrow } from '../components/Board';
-import { CoachCard } from '../components/CoachCard';
 import { Dialog } from '../components/Dialog';
 import { EvalBar } from '../components/EvalBar';
-import { GameLayout, StepButtons, useStepKeys } from '../components/GameLayout';
+import { useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
 import { LabelBadge } from '../components/LabelBadge';
 import { MoveList } from '../components/MoveList';
 import { PlayerBar } from '../components/PlayerBar';
-import { SwipeTabs } from '../components/SwipeTabs';
 import { WinGraph } from '../components/WinGraph';
 import { reviewOf } from '../components/GameRow';
 import { Face } from '../components/Face';
-import { explain, isError, LABEL_ORDER } from '../lib/coach';
+import { explain, isError, LABEL_ORDER, LABELS, phaseLabel, verdict } from '../lib/coach';
 import { engine, evaluateGame, pvToSan } from '../lib/engine';
 import { reviewGame } from '../lib/review';
 import { go } from '../lib/route';
@@ -20,7 +21,7 @@ import { formatScore, winFor } from '../lib/score';
 import { play, soundFor } from '../lib/sound';
 import { deleteGame, saveGame, useLibrary } from '../lib/db';
 import { reviewing, useGames, useOpenings } from '../lib/state';
-import { addMove, mainline, treeFromMoves } from '../lib/tree';
+import { addMove, mainline, splitUci, treeFromMoves } from '../lib/tree';
 import type { Color, GameRecord, GameReview, Label } from '../lib/types';
 import { openInAnalysis } from './Analysis';
 import { LoadError, Loading } from '../components/States';
@@ -71,6 +72,9 @@ export function Progress({ g, book }: { g: GameRecord; book: Record<string, [str
 }
 
 const pctText = (n: number) => n.toFixed(1);
+const SHOWN: Label[] = ['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'];
+const PHASES = ['opening', 'middlegame', 'endgame'] as const;
+type Retry = { state: 'try' | 'checking' | 'right' | 'wrong' | 'shown'; uci?: string; san?: string; fen?: string };
 
 function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, string]> }) {
   const review: GameReview = useMemo(() => reviewOf(g, book)!, [g, book]);
@@ -79,19 +83,35 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
   const stored = reviewing.use().ply;
   const ply = Math.min(stored, g.moves.length);
   const [flipped, setFlipped] = useState(g.you === 'b');
-  const [tab, setTab] = useState(ply ? 'coach' : 'summary');
-  const [retry, setRetry] = useState<null | { state: 'try' | 'checking' | 'right' | 'wrong' | 'shown'; uci?: string; san?: string; fen?: string }>(null);
-  const token = useRef(0);
+  const [view, setView] = useState<'summary' | 'moves'>(ply ? 'moves' : 'summary');
+  const [all, setAll] = useState(false);
+  const [retry, setRetry] = useState<null | Retry>(null);
+  /** Looking at the engine's choice, or playing through what it expects next. */
+  const [peek, setPeek] = useState<null | 'best' | number>(null);
+  const token = useRef(0), strip = useRef<HTMLDivElement>(null);
   const { mine } = useLibrary(), [ask, setAsk] = useState(false);
   const node = line[ply], m = ply ? review.moves[ply - 1] : undefined;
+  const e = review.evals[ply];
   const labels = useMemo(() => Object.fromEntries(review.moves.map((x) => [line[x.ply].id, x.label])) as Record<string, Label>, [review, line]);
-  const to = (p: number) => { const n = Math.max(0, Math.min(g.moves.length, p)); token.current++; setRetry(null); if (n !== ply && line[n].san) play(soundFor(line[n].san)); reviewing.set({ id: g.id, ply: n }); };
+  const to = (p: number) => { const n = Math.max(0, Math.min(g.moves.length, p)); token.current++; setRetry(null); setPeek(null); setView('moves'); if (n !== ply && line[n].san) play(soundFor(line[n].san)); reviewing.set({ id: g.id, ply: n }); };
   const steps = { first: () => to(0), prev: () => to(ply - 1), next: () => to(ply + 1), last: () => to(g.moves.length), flip: () => setFlipped((f) => !f) };
   useStepKeys(steps);
+  useEffect(() => { const b = strip.current, c = b?.querySelector<HTMLElement>('[aria-current]'); if (b && c) b.scrollLeft = c.offsetLeft - b.clientWidth / 2 + c.clientWidth / 2; }, [ply, view]);
+
+  const follow = useMemo(() => {
+    const c = new Chess(node.fen), out: { fen: string; uci: string; san: string }[] = [];
+    for (const u of e?.pv.slice(0, 5) ?? []) { try { const mv = c.move(splitUci(u)); out.push({ fen: c.fen(), uci: u, san: mv.san }); } catch { break; } }
+    return out;
+  }, [node, e]);
+  useEffect(() => {
+    if (typeof peek !== 'number' || peek >= follow.length) return;
+    const t = window.setTimeout(() => { setPeek(peek + 1); play(soundFor(follow[peek].san)); }, 750);
+    return () => clearTimeout(t);
+  }, [peek, follow]);
 
   const key = review.moves.filter((x) => (g.you ? x.color === g.you || x.label === 'brilliant' : true) && (isError(x.label) ? x.label !== 'inaccuracy' : x.label === 'brilliant' || x.label === 'great'));
   const nextKey = key.find((x) => x.ply > ply);
-  const wrong = m && isError(m.label);
+  const wrong = !!m && isError(m.label);
 
   const attempt = async (uci: string) => {
     if (!m) return;
@@ -112,64 +132,86 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
   };
 
   const trying = retry?.state === 'try';
-  const shownFen = !retry ? node.fen : trying || retry.state === 'shown' ? line[ply - 1].fen : retry.fen!;
-  const arrows: Arrow[] = retry ? (retry.state === 'shown' && m?.bestUci ? [{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), kind: 'best' }] : [])
-    : wrong && m.bestUci ? [{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), kind: 'best' }] : [];
-  const e = review.evals[ply], orient: Color = flipped ? 'b' : 'w';
-  const bar = (c: Color) => { const name = c === 'w' ? g.white : g.black; return <PlayerBar name={name} color={c} fen={shownFen} face={<Face name={name} level={g.you && c !== g.you ? g.botLevel : undefined} color={c} />} clock={<span className="acc num" aria-label={`Accuracy ${pctText(review.accuracy[c])}`}>{pctText(review.accuracy[c])}</span>} />; };
+  const seen = typeof peek === 'number' && peek > 0 ? follow[peek - 1] : null;
+  const shownFen = retry ? (trying || retry.state === 'shown' ? line[ply - 1].fen : retry.fen!) : peek === 'best' && m ? line[ply - 1].fen : seen ? seen.fen : node.fen;
+  const bestArrow: Arrow[] = m?.bestUci ? [{ from: m.bestUci.slice(0, 2), to: m.bestUci.slice(2, 4), kind: 'best' }] : [];
+  // After a mistake, also point at the reply that punishes it.
+  const threat: Arrow[] = wrong && e?.pv[0] ? [{ from: e.pv[0].slice(0, 2), to: e.pv[0].slice(2, 4), kind: 'bad' }] : [];
+  const arrows: Arrow[] = view === 'summary' || seen ? [] : retry ? (retry.state === 'shown' ? bestArrow : []) : peek === 'best' ? bestArrow : wrong ? [...bestArrow, ...threat] : [];
+  const orient: Color = flipped ? 'b' : 'w';
+  const face = (c: Color, size: number) => <Face name={c === 'w' ? g.white : g.black} level={g.you && c !== g.you ? g.botLevel : undefined} color={c} size={size} />;
+  const bar = (c: Color) => <PlayerBar name={c === 'w' ? g.white : g.black} color={c} fen={shownFen} face={face(c, 40)} clock={<span className="acc num" aria-label={`Accuracy ${pctText(review.accuracy[c])}`}>{pctText(review.accuracy[c])}</span>} />;
   const count = (l: Label, c: Color) => review.moves.filter((x) => x.label === l && x.color === c).length;
-  const phase = (c: Color, p: 'opening' | 'middlegame' | 'endgame') => { const v = review.phases[c][p]; return v === null ? '–' : Math.round(v); };
+  const coachFace = <BotFace bot={BOTS[3]} size={64} mood="glad" />;
 
   const summary = (
-    <div className="stack">
-      <div className="versus">
-        {(['w', 'b'] as Color[]).map((c) => <div key={c}><Face name={c === 'w' ? g.white : g.black} level={g.you && c !== g.you ? g.botLevel : undefined} color={c} size={40} /><b className="big num">{pctText(review.accuracy[c])}</b><span>{c === 'w' ? g.white : g.black}</span></div>)}
-        <span className="mid">accuracy</span>
+    <div className="rv-summary">
+      <div className="rv-say">{coachFace}<p className="bubble">{verdict(review, g.you, g.result)}</p></div>
+      <WinGraph review={review} ply={ply} height={84} onPick={to} />
+      <div className="rv-players">
+        <span />{(['w', 'b'] as Color[]).map((c) => <div key={c}>{face(c, 52)}<b>{c === 'w' ? g.white : g.black}</b></div>)}
+        <span className="rv-k">Accuracy</span>{(['w', 'b'] as Color[]).map((c) => <b key={c} className={`rv-acc num ${c}`}>{pctText(review.accuracy[c])}</b>)}
       </div>
       <p className="opening-line">{review.opening ? <><span className="eco num">{review.opening.eco}</span><b>{review.opening.name}</b></> : 'No named opening'}</p>
-      <table className="counts"><caption className="sr">Moves by label</caption><thead className="sr"><tr><th>Label</th><th>White</th><th>Black</th></tr></thead>
-        <tbody>{LABEL_ORDER.map((l) => <tr key={l}><th scope="row"><LabelBadge label={l} size={22} named /></th><td className={`num${count(l, 'w') ? '' : ' zero'}`}>{count(l, 'w')}</td><td className={`num${count(l, 'b') ? '' : ' zero'}`}>{count(l, 'b')}</td></tr>)}</tbody>
-        <tbody className="phases">{(['opening', 'middlegame', 'endgame'] as const).map((p) => <tr key={p}><th scope="row">{p[0].toUpperCase() + p.slice(1)} accuracy</th><td className="num">{phase('w', p)}</td><td className="num">{phase('b', p)}</td></tr>)}</tbody>
+      <table className="rv-counts"><caption className="sr">Moves by label</caption><thead className="sr"><tr><th>Label</th><th>White</th><th>Kind</th><th>Black</th></tr></thead>
+        <tbody>{(all ? LABEL_ORDER : SHOWN).map((l) => <tr key={l}><th scope="row">{LABELS[l].name}</th><td className={`num c-${l}`}>{count(l, 'w')}</td><td><LabelBadge label={l} size={26} /></td><td className={`num c-${l}`}>{count(l, 'b')}</td></tr>)}</tbody>
       </table>
-      <button className="btn primary big" onClick={() => { setTab('coach'); to(key[0]?.ply ?? 1); }}>{key.length ? `Walk through ${key.length} key moment${key.length > 1 ? 's' : ''}` : 'Walk through the game'}</button>
-      {mine.some((x) => x.id === g.id) && g.source !== 'classic' && <button className="textbtn" onClick={() => setAsk(true)}>Delete this game</button>}
+      <button className="textbtn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show every move type'}</button>
+      <table className="rv-counts phases"><caption>How each part went</caption><thead className="sr"><tr><th>Part</th><th>White</th><th>Black</th></tr></thead>
+        <tbody>{PHASES.map((p) => <tr key={p}><th scope="row">{p[0].toUpperCase() + p.slice(1)}</th>{(['w', 'b'] as Color[]).map((c) => { const v = review.phases[c][p]; return <td key={c} colSpan={c === 'w' ? 2 : 1}>{v === null ? <span className="dim">–</span> : <span className="rv-phase"><LabelBadge label={phaseLabel(v)} size={24} /><small className="num">{Math.round(v)}</small></span>}</td>; })}</tr>)}</tbody>
+      </table>
+      <div className="row-acts rv-extra"><button className="btn" onClick={() => openInAnalysis(g, ply, review.moves.map((x) => x.label))}><Icon name="analyse" />Analyse</button>
+        {mine.some((x) => x.id === g.id) && g.source !== 'classic' && <button className="textbtn" onClick={() => setAsk(true)}>Delete this game</button>}</div>
     </div>
   );
 
-  const pv = e?.pv.length ? pvToSan(node.fen, e.pv, 5).join(' ') : '';
-  const coach = (
-    <div className="stack fill">
-      {!m ? <CoachCard><p>This is the starting position. Step forward, or jump to the first moment that mattered.</p>{nextKey && <div className="actions"><button className="btn primary" onClick={() => to(nextKey.ply)}>First key moment</button></div>}</CoachCard>
-        : retry ? (
-          <CoachCard tone={retry.state === 'right' ? 'ok' : retry.state === 'wrong' ? 'bad' : undefined} actions={<>
-            {retry.state === 'wrong' && <button className="btn primary" onClick={() => setRetry({ state: 'try' })}><Icon name="retry" />Try again</button>}
-            {(retry.state === 'try' || retry.state === 'wrong') && <button className="btn" onClick={() => { token.current++; setRetry({ state: 'shown' }); }}><Icon name="eye" />Show the move</button>}
-            {(retry.state === 'right' || retry.state === 'shown') && nextKey && <button className="btn primary" onClick={() => to(nextKey.ply)}>Next key moment</button>}
-            <button className="btn" onClick={() => { token.current++; setRetry(null); }}>Back to review</button></>}>
-            <h2>{retry.state === 'try' ? `Find a better move than ${m.san}` : retry.state === 'checking' ? `Checking ${retry.san}` : retry.state === 'right' ? `${retry.san} works` : retry.state === 'wrong' ? `${retry.san} isn’t it` : `${m.bestSan} was the move`}</h2>
-            <p>{retry.state === 'try' ? `${m.color === 'w' ? 'White' : 'Black'} to move. Play it on the board.` : retry.state === 'checking' ? 'Asking the engine about your idea.' : retry.state === 'right' ? (retry.uci === m.bestUci ? 'That’s the engine’s first choice too.' : `As good as the engine’s own ${m.bestSan}.`) : retry.state === 'wrong' ? 'It gives away too much. Look for checks, captures and threats first.' : `The idea is ${pvToSan(line[ply - 1].fen, review.evals[ply - 1].pv, 3).join(' ')}.`}</p>
-          </CoachCard>
-        ) : (
-          <CoachCard label={m.label} move={m.san} score={formatScore(e.score)} actions={<>
-            {wrong && <button className="btn primary" onClick={() => setRetry({ state: 'try' })}><Icon name="retry" />Retry this mistake</button>}
-            {nextKey && <button className={`btn${wrong ? '' : ' primary'}`} onClick={() => to(nextKey.ply)}>Next key moment</button>}
-            <button className="btn" onClick={() => openInAnalysis(g, ply, review.moves.map((x) => x.label))}><Icon name="analyse" />Analyse</button></>}>
-            <p>{explain(m, review, line[ply - 1], node)}</p>
-            {pv && <p className="cont num"><span>Best from here</span> {pv}</p>}
-          </CoachCard>
-        )}
-      <MoveList tree={tree} current={node.id} onSelect={(id) => to(line.findIndex((n) => n.id === id))} labels={labels} result={g.result} />
-    </div>
-  );
+  const head = (label: Label | null, text: string, score?: string) => <header>{label && <LabelBadge label={label} size={28} />}<h2>{text}</h2>{score && <span className="chip num">{score}</span>}</header>;
+  const say = retry ? (
+    <>{head(null, retry.state === 'try' ? `Find a better move than ${m!.san}` : retry.state === 'checking' ? `Checking ${retry.san}` : retry.state === 'right' ? `${retry.san} works` : retry.state === 'wrong' ? `${retry.san} isn’t it` : `${m!.bestSan} was the move`)}
+      <p>{retry.state === 'try' ? `${m!.color === 'w' ? 'White' : 'Black'} to move. Play it on the board.` : retry.state === 'checking' ? 'Asking the engine about your idea.' : retry.state === 'right' ? (retry.uci === m!.bestUci ? 'That’s the engine’s first choice too.' : `As good as the engine’s own ${m!.bestSan}.`) : retry.state === 'wrong' ? 'It gives away too much. Look for checks, captures and threats first.' : `The idea is ${pvToSan(line[ply - 1].fen, review.evals[ply - 1].pv, 3).join(' ')}.`}</p></>
+  ) : !m ? <>{head(null, 'Starting position')}<p>Press Next to walk through the game, move by move.</p></>
+    : peek === 'best' ? <>{head('best', `${m.bestSan} was best`, formatScore(review.evals[ply - 1].score))}<p>Instead of {m.san}, the engine wanted {pvToSan(line[ply - 1].fen, review.evals[ply - 1].pv, 4).join(' ')}.</p></>
+      : typeof peek === 'number' ? <>{head(null, 'What comes next', formatScore(e.score))}<p className="num">{follow.map((f, i) => <span key={i} className={`rv-pv${i === peek - 1 ? ' on' : ''}`}>{f.san}</span>)}</p></>
+        : <>{head(m.label, `${m.san} ${LABELS[m.label].verb}`, formatScore(e.score))}<p>{explain(m, review, line[ply - 1], node)}</p></>;
+
+  const end = ply === g.moves.length;
+  const tool = (icon: string, name: string, on: boolean, disabled: boolean, f: () => void) => <button className="rv-tool" aria-pressed={on} disabled={disabled} onClick={f}><Icon name={icon} size={24} /><span>{name}</span></button>;
 
   return (<>
-    <GameLayout title={`Review of ${g.white} against ${g.black}`} top={bar(orient === 'w' ? 'b' : 'w')} bottom={bar(orient)} bar={<EvalBar score={retry ? review.evals[ply - 1].score : e?.score} orientation={orient} />}
-      board={<Board fen={shownFen} orientation={orient} lastMove={retry ? retry.uci : node.uci} arrows={arrows} movable={trying ? m!.color : null} onMove={attempt} badge={!retry && m ? { square: m.uci.slice(2, 4), label: m.label } : null} />}
-      panel={<>
-        <WinGraph review={review} ply={ply} onPick={(p) => { setTab('coach'); to(p); }} />
-        <SwipeTabs label="Review panel" active={tab} onChange={setTab} tabs={[{ id: 'summary', name: 'Summary', body: summary }, { id: 'coach', name: 'Coach', body: coach }]} />
-        <div className="controls"><StepButtons s={steps} atStart={ply === 0} atEnd={ply === g.moves.length} /></div>
-      </>} />
+    <main className={`game with-bar review at-${view}`} id="main">
+      <h1 className="sr">{`Review of ${g.white} against ${g.black}`}</h1>
+      <header className="rv-head">
+        <button className="iconbtn" aria-label={view === 'moves' ? 'Back to summary' : 'Back to library'} onClick={() => (view === 'moves' ? setView('summary') : go('library'))}><Icon name="prev" /></button>
+        <b>Game review</b>
+        <button className="iconbtn" aria-label="Flip board (F)" onClick={steps.flip}><Icon name="flip" /></button>
+      </header>
+      <div className="stage"><div className="table">{bar(orient === 'w' ? 'b' : 'w')}<div className="boardrow"><EvalBar score={retry || peek === 'best' ? review.evals[ply - 1]?.score : e?.score} orientation={orient} />
+        <Board fen={shownFen} orientation={orient} lastMove={retry ? retry.uci : peek === 'best' ? undefined : seen ? seen.uci : node.uci} arrows={arrows} movable={trying ? m!.color : null} onMove={attempt} badge={!retry && peek === null && m && view === 'moves' ? { square: m.uci.slice(2, 4), label: m.label } : null} /></div>{bar(orient)}</div></div>
+      <aside className="panel" aria-label="Game panel">
+        {view === 'summary' ? <>
+          <div className="rv-scroll">{summary}</div>
+          <div className="rv-cta"><button className="btn primary big" onClick={() => to(key[0]?.ply ?? 1)}>Start review</button></div>
+        </> : <>
+          <div className="rv-say coachline">{coachFace}<section className={`bubble${retry?.state === 'right' ? ' ok' : retry?.state === 'wrong' ? ' bad' : ''}`} aria-label="Coach" aria-live="polite">{say}
+            {retry ? <div className="actions">{retry.state === 'wrong' && <button className="btn small primary" onClick={() => setRetry({ state: 'try' })}>Try again</button>}{(retry.state === 'try' || retry.state === 'wrong') && <button className="btn small" onClick={() => { token.current++; setRetry({ state: 'shown' }); }}>Show the move</button>}<button className="btn small" onClick={() => { token.current++; setRetry(null); }}>Back to review</button></div>
+              : nextKey && <div className="actions"><button className="textbtn" onClick={() => to(nextKey.ply)}>Next key moment</button></div>}
+          </section></div>
+          <WinGraph review={review} ply={ply} height={70} onPick={to} />
+          <MoveList tree={tree} current={node.id} onSelect={(id) => to(line.findIndex((n) => n.id === id))} labels={labels} result={g.result} />
+          <div className="rv-strip">
+            <button className="iconbtn" aria-label="Previous move (left arrow)" disabled={!ply} onClick={steps.prev}><Icon name="prev" /></button>
+            <div ref={strip}>{review.moves.map((x) => <button key={x.ply} aria-current={x.ply === ply || undefined} onClick={() => to(x.ply)}>{x.color === 'w' && <i className="num">{Math.ceil(x.ply / 2)}.</i>}{(isError(x.label) || x.label === 'brilliant' || x.label === 'great') && <LabelBadge label={x.label} size={16} />}{x.san}</button>)}</div>
+            <button className="iconbtn" aria-label="Next move (right arrow)" disabled={end} onClick={steps.next}><Icon name="next" /></button>
+          </div>
+          <div className="rv-bar">
+            {tool('eye', 'Show', typeof peek === 'number', !!retry || !follow.length, () => setPeek(typeof peek === 'number' ? null : 0))}
+            {tool('target', 'Best', peek === 'best', !!retry || !m?.bestUci || m.uci === m.bestUci, () => setPeek(peek === 'best' ? null : 'best'))}
+            {tool('retry', 'Retry', !!retry, !wrong, () => { setPeek(null); setRetry({ state: 'try' }); })}
+            <button className="btn primary big" onClick={() => (end ? setView('summary') : steps.next())}>{end ? 'Summary' : 'Next'}</button>
+          </div>
+        </>}
+      </aside>
+    </main>
     <Dialog open={ask} onClose={() => setAsk(false)} title="Delete this game?"><p>The game and its review are removed from this browser. It can’t be undone.</p><div className="dialog-acts"><button className="btn" onClick={() => setAsk(false)}>Keep it</button><button className="btn danger" onClick={() => { reviewing.set({ id: null, ply: 0 }); deleteGame(g.id); go('library'); }}>Delete</button></div></Dialog>
   </>);
 }

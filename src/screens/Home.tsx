@@ -4,6 +4,8 @@ import { BotFace } from '../components/BotFace';
 import { Icon } from '../components/Icon';
 import { GameRow } from '../components/GameRow';
 import { LoadError } from '../components/States';
+import { StatTiles } from '../components/StatTiles';
+import { PER_LEVEL, puzzleLevel } from '../lib/progress';
 import { LearnBar, Recommended } from '../components/Train';
 import { BOTS } from '../lib/bots';
 import { go, type Route } from '../lib/route';
@@ -43,6 +45,12 @@ export function Home() {
           <ul className="acts-list">{acts.map((a) => <li key={a.name}><button onClick={() => { a.run?.(); go(a.to); }}><Icon name={a.icon} size={26} /><span><b>{a.name}</b><small>{a.note}</small></span><Icon name="next" size={18} /></button></li>)}</ul>
         </div>
       </section>
+      <section className="puzzle-card" aria-label="Puzzles">
+        <div><h2><Icon name="puzzle" size={26} />Puzzles</h2><p className="num">Level {puzzleLevel(p.done.length).level}, rated {p.rating}</p>
+          <div className="track" aria-hidden="true"><i style={{ width: `${(puzzleLevel(p.done.length).into / PER_LEVEL) * 100}%` }} /></div></div>
+        <button className="btn" onClick={() => go('solve')}>Solve</button>
+      </section>
+      <StatTiles />
       <LearnBar />
       <Recommended />
       <section className="recent" aria-labelledby="recent-h">
@@ -50,6 +58,7 @@ export function Home() {
         {error ? <LoadError text={error} retry={retry} /> : !games ? <div className="rows">{[0, 1, 2].map((i) => <div key={i} className="skeleton rowsk" />)}</div>
           : last ? <div className="rows">{games.filter((x) => x.source !== 'classic').slice(0, 4).map((x) => <GameRow key={x.id} g={x} />)}</div> : <p className="empty-note">Your finished games will appear here.</p>}
       </section>
+      <div className="playbar"><button className="btn primary big" onClick={() => go(on ? 'game' : 'play')}>{on ? 'Continue game' : 'Play'}</button></div>
     </main>
   );
 }

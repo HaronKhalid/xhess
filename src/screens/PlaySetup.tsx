@@ -4,8 +4,9 @@ import { Icon } from '../components/Icon';
 import { Piece } from '../components/pieces';
 import { BOTS } from '../lib/bots';
 import { go } from '../lib/route';
+import { beatenBots } from '../lib/progress';
 import { createStore } from '../lib/store';
-import { settings, startGame } from '../lib/state';
+import { settings, startGame, useGames } from '../lib/state';
 import type { Color } from '../lib/types';
 
 export const TIMES = [['none', 'No clock', 'Take all day'], ['3+2', '3 + 2', 'Blitz'], ['5+0', '5 + 0', 'Blitz'], ['10+0', '10 + 0', 'Rapid'], ['15+10', '15 + 10', 'Rapid']] as const;
@@ -29,30 +30,39 @@ export function TimePicker({ tc, onTc }: { tc: string; onTc: (t: string) => void
   );
 }
 
+const GROUPS = [['New to chess', 1, 3], ['Intermediate', 4, 5], ['Advanced', 6, 7], ['Full strength', 8, 8]] as const;
+
 export function PlaySetup() {
   const s = last.use(), bot = BOTS[s.level - 1];
   const [busy, setBusy] = useState(false);
+  const beaten = beatenBots(useGames().games);
   const start = () => { setBusy(true); startGame({ mode: 'bot', level: s.level, you: s.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : s.side, tc: s.tc }); go('game'); };
   return (
-    <main className="page setup" id="main">
-      <h1>Who do you want to play?</h1>
-      <div className="setup-grid">
-        <fieldset className="bots"><legend className="sr">Opponent</legend>
-          {BOTS.map((b) => (
-            <label key={b.level}><input type="radio" name="bot" checked={s.level === b.level} onChange={() => last.set({ level: b.level })} />
-              <span className="bot"><BotFace bot={b} size={96} mood={s.level === b.level ? 'glad' : 'calm'} /><b>{b.title}</b><small>{b.name}</small></span></label>
-          ))}
-        </fieldset>
-        <div className="setup-side">
+    <main className="page journey botpick" id="main">
+      <header className="page-head"><h1>Play bots</h1><p className="num dim">{beaten.size} of {BOTS.length} beaten</p></header>
+      <div className="journey-grid">
+        <div className="bot-list">
           <section className="chosen" aria-live="polite">
-            <BotFace bot={bot} size={88} mood="glad" />
-            <div><h2>{bot.name}</h2><p className="strength"><span className="pips" aria-hidden="true">{BOTS.map((b) => <i key={b.level} className={b.level <= s.level ? 'on' : ''} />)}</span>{bot.strength}</p></div>
-            <p>{bot.bio}</p>
+            <BotFace bot={bot} size={104} mood="glad" />
+            <div><p className="bubble">{bot.lines.hello}</p><h2>{bot.name} <small>{bot.strength}</small></h2><p>{bot.bio}</p></div>
           </section>
+          <fieldset><legend className="sr">Opponent</legend>
+            {GROUPS.map(([name, a, b]) => (
+              <div key={name} className="bot-group">
+                <h3>{name}</h3>
+                <div className="bots">{BOTS.slice(a - 1, b).map((x) => (
+                  <label key={x.level}><input type="radio" name="bot" checked={s.level === x.level} onChange={() => last.set({ level: x.level })} />
+                    <span className="bot"><BotFace bot={x} size={72} mood={s.level === x.level ? 'glad' : 'calm'} /><b>{x.name}</b><small>{x.title}</small>{beaten.has(x.level) && <i className="won" role="img" aria-label="Beaten"><Icon name="trophy" size={14} /></i>}</span></label>
+                ))}</div>
+              </div>
+            ))}
+          </fieldset>
+          <div className="two"><button className="btn" onClick={() => { startGame({ mode: 'pass', level: 1, you: 'w', tc: s.tc }); go('game'); }}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
+        </div>
+        <div className="setup-side">
           <SidePicker side={s.side} onSide={(side) => last.set({ side })} />
           <TimePicker tc={s.tc} onTc={(tc) => last.set({ tc })} />
           <button className="btn primary big" onClick={start} disabled={busy}>Play {bot.name}</button>
-          <div className="two"><button className="btn" onClick={() => { startGame({ mode: 'pass', level: 1, you: 'w', tc: s.tc }); go('game'); }}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
         </div>
       </div>
     </main>

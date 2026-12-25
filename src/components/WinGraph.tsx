@@ -26,7 +26,7 @@ export function WinGraph({ review, ply, onPick, height: tall = 96 }: { review: G
         <rect width={w} height={height} rx="8" className="g-black" />
         <path className="g-white" d={`${line}L${x(n)} ${height}L${x(0)} ${height}Z`} />
         <path className="g-mid" d={`M0 ${y(50)}H${w}`} />
-        {review.moves.filter((q) => ['brilliant', 'great', 'mistake', 'blunder'].includes(q.label)).map((q) => <circle key={q.ply} cx={x(q.ply)} cy={y(pts[q.ply])} r="4.500" fill={`var(--l-${q.label})`} className="g-dot" />)}
+        {review.moves.filter((q) => ['brilliant', 'great', 'mistake', 'miss', 'blunder'].includes(q.label)).map((q) => <circle key={q.ply} cx={x(q.ply)} cy={y(pts[q.ply])} r="4.500" fill={`var(--l-${q.label})`} className="g-dot" />)}
         <path className="g-now" d={`M${x(ply)} 0V${height}`} />
         {show !== null && <path className="g-hover" d={`M${x(show)} 0V${height}`} />}
       </svg>

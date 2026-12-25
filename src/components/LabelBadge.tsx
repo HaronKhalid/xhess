@@ -10,7 +10,7 @@ const GLYPH: Record<Label, ReactNode> = {
   excellent: <path d="m5.800 12.200 3 3.200 5-6.200M12.600 15.200l.4.300 5.200-6.300" />,
   good: <path d="m7.200 12.400 3.300 3.500 6.300-7.400" />,
   book: <path d="M12 8.200c-1.500-1.200-3.500-1.500-5.700-1.300v9c2.200-.2 4.200.1 5.700 1.300 1.500-1.200 3.500-1.500 5.700-1.300v-9c-2.200-.2-4.200.1-5.700 1.300zM12 8.200v9" />,
-  inaccuracy: [ask(8.800), bang(15.4)], mistake: ask(12), blunder: [ask(8.4), ask(15.4)],
+  inaccuracy: [ask(8.800), bang(15.4)], mistake: ask(12), miss: <path d="m8 8 8 8M16 8l-8 8" />, blunder: [ask(8.4), ask(15.4)],
 };
 /** Sound moves sit on a disc, book moves on a rounded square, errors on a diamond. */
 const SHAPE = (l: Label) => (l === 'book' ? <rect x="1.500" y="1.500" width="21" height="21" rx="5" />

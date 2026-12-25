@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { Path, type Step } from '../components/Path';
 import { BotFace } from '../components/BotFace';
 import { Icon } from '../components/Icon';
 import { LearnBar, Tile } from '../components/Train';
@@ -7,28 +9,35 @@ import { go } from '../lib/route';
 import { training, usePlan } from '../lib/training';
 
 export function Learn() {
-  const { t, lesson } = usePlan(), solved = DRILLS.filter((d) => t.drills.includes(d.id)).length;
+  const { t, lesson } = usePlan(), solved = DRILLS.filter((d) => t.drills.includes(d.id)).length, box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const b = box.current, c = b?.querySelector<HTMLElement>('.now'); if (b && c && t.lessons.length) b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientHeight / 3; }, []);
   return (
-    <main className="page" id="main">
-      <header className="page-head"><h1>Learn</h1>{lesson && <button className="btn primary" onClick={() => go('lesson', lesson.id)}>{t.lessons.length ? 'Continue' : 'Start'}: {lesson.name}</button>}</header>
-      <LearnBar />
-      <div className="tiles big">
-        <Tile icon="play" name="Endgame practice" note={`${solved} of ${DRILLS.length} solved against the engine`} to="endgames" />
-        <Tile icon="target" name="Practise a theme" note="Forks, pins, mates and more" to="puzzles" />
-        <Tile icon="coach" name="Coaches" note="Advice from your own games" to="coaches" />
+    <main className="page journey" id="main">
+      <header className="page-head"><h1>Learn</h1></header>
+      <div className="journey-grid">
+        <section className="trail learn-trail" aria-label="Your lesson path">
+          <div className="trail-scroll" ref={box}>{COURSES.map((c) => {
+            const n = c.lessons.filter((l) => t.lessons.includes(l.id)).length;
+            const steps: Step[] = c.lessons.map((l, i) => ({ key: l.id, mark: i + 1, name: l.name, state: t.lessons.includes(l.id) ? 'done' : l.id === lesson?.id ? 'now' : 'todo', flag: l.id === lesson?.id ? 'Next' : undefined, onClick: () => go('lesson', l.id) }));
+            return (
+              <section key={c.id} className="unit" aria-labelledby={`c-${c.id}`}>
+                <header><BotFace bot={BOTS[c.coach - 1]} size={52} /><div><h2 id={`c-${c.id}`}>{c.name}</h2><small>{c.note}</small></div><span className="num">{n}/{c.lessons.length}</span></header>
+                <Path steps={steps} label={c.name} />
+                {c.theme && <button className="btn" onClick={() => go('solve', c.theme)}><Icon name="target" />Practise with puzzles</button>}
+              </section>
+            );
+          })}</div>
+          {lesson && <div className="trail-foot"><button className="btn primary big" onClick={() => go('lesson', lesson.id)}>{t.lessons.length ? 'Continue' : 'Start'}: {lesson.name}</button></div>}
+        </section>
+        <div className="journey-side">
+          <LearnBar />
+          <div className="modes">
+            <Tile icon="play" name="Endgame practice" note={`${solved} of ${DRILLS.length} solved against the engine`} to="endgames" />
+            <Tile icon="target" name="Practise a theme" note="Forks, pins, mates and more" to="puzzles" />
+            <Tile icon="coach" name="Coaches" note="Advice from your own games" to="coaches" />
+          </div>
+        </div>
       </div>
-      <h2>Courses</h2>
-      <div className="courses">{COURSES.map((c) => {
-        const n = c.lessons.filter((l) => t.lessons.includes(l.id)).length;
-        return (
-          <section key={c.id} className="card course" aria-labelledby={`c-${c.id}`}>
-            <header><BotFace bot={BOTS[c.coach - 1]} size={52} /><div><h3 id={`c-${c.id}`}>{c.name}</h3><small>{c.note}</small></div><span className="num dim">{n}/{c.lessons.length}</span></header>
-            <div className="track" aria-hidden="true"><i className="hot" style={{ width: `${(n / c.lessons.length) * 100}%` }} /></div>
-            <ul>{c.lessons.map((l) => { const done = t.lessons.includes(l.id); return <li key={l.id}><button onClick={() => go('lesson', l.id)}><span className={`mark${done ? ' on' : ''}`} role="img" aria-label={done ? 'Finished' : 'Not finished'}>{done && <Icon name="check" size={14} />}</span><span>{l.name}</span><Icon name="next" size={16} /></button></li>; })}</ul>
-            {c.theme && <button className="btn" onClick={() => go('solve', c.theme)}><Icon name="target" />Practise with puzzles</button>}
-          </section>
-        );
-      })}</div>
     </main>
   );
 }

@@ -59,6 +59,8 @@ export function reviewGame(moves: string[], evals: PositionEval[], openings: Rec
     let label: Label;
     if (i < bookEnd && drop < 10) label = 'book';
     else if (mated) label = 'best';
+    // A miss: the opponent slipped and this move let them off, without leaving you worse.
+    else if (drop >= 10 && wa >= 45 && out.length && out[i - 1].winBefore - out[i - 1].winAfter >= 10) label = 'miss';
     else if (drop >= 20) label = 'blunder';
     else if (drop >= 10) label = 'mistake';
     else if (drop >= 5) label = 'inaccuracy';
@@ -76,7 +78,7 @@ export function reviewGame(moves: string[], evals: PositionEval[], openings: Rec
       ply: i + 1, color, san: after.san, uci: moves[i], label, winBefore: round(wb), winAfter: round(wa),
       accuracy: isBest || label === 'book' ? 100 : round(moveAccuracy(wb, wa)), bestUci: e.best, bestSan,
     };
-    if (label === 'inaccuracy' || label === 'mistake' || label === 'blunder') mr.theme = themeOf(before.fen, after.fen, e, n, color, i + 1);
+    if (label === 'inaccuracy' || label === 'mistake' || label === 'miss' || label === 'blunder') mr.theme = themeOf(before.fen, after.fen, e, n, color, i + 1);
     out.push(mr);
   }
   return {
