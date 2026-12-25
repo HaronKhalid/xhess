@@ -1,0 +1,52 @@
+/* Xhess design tokens. Dark is the default; the light theme overrides colour only. */
+:root {
+  /* Type */
+  --font-display: 'Newsreader Variable', Newsreader, Georgia, serif;
+  --font-ui: 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif;
+  --text-xs: 13px; --text-sm: 14px; --text-md: 16px; --text-lg: 18px; --text-xl: 22px;
+  --display-sm: 22px; --display-md: 32px; --display-lg: clamp(32px, 3.2vw, 44px);
+  --clock: 24px;
+  /* Space */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  /* Shape */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px; --r-full: 999px;
+  --tap: 44px;
+  /* Motion. --move is set from Settings. */
+  --move: 180ms; --fast: 140ms; --ease: cubic-bezier(.2, .8, .3, 1);
+
+  /* Colour: graphite room, garnet accent */
+  --ground: #18191b; --surface: #212326; --raised: #2d3034; --sunken: #111213;
+  --line: #363a3f; --line-strong: #7f868d;
+  --ink: #f2f0ec; --ink-2: #bfc2c5; --ink-3: #9ca1a6;
+  --accent: #b93450; --accent-hover: #ca4562; --on-accent: #ffffff; --accent-soft: #40272d; --accent-ink: #f294a6;
+  --danger: #ff8f7d; --danger-soft: #46292a; --ok: #86d3a4; --ok-soft: #21402f; --warn: #ffcf5c;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .5); --shadow-2: 0 10px 30px rgb(0 0 0 / .45); --shadow-3: 0 24px 70px rgb(0 0 0 / .6);
+  --scrim: rgb(8 8 9 / .74);
+  --focus: #ffe08a;
+  --chart-grid: #33373b; --chart-white: #dedbd4; --chart-black: #0c0d0e;
+
+  /* Move labels: the glyph is always --label-ink, so it reads on every fill */
+  --label-ink: #15171a;
+  --l-brilliant: #35bfc0; --l-great: #6fa3e0; --l-best: #58b87c; --l-excellent: #98c070; --l-good: #a9b5aa;
+  --l-book: #c2a180; --l-inaccuracy: #e8c547; --l-mistake: #ea934a; --l-blunder: #e8604f;
+
+  --hl-check: #e5322d;
+}
+/* Boards: a rendered surface, two flat colours that match it, and the last-move tint. */
+:root, [data-board='walnut'] { --board: url('/boards/walnut.webp'); --sq-light: #e6d3b0; --sq-dark: #7a5540; --hl-move: rgb(214 176 40 / .5); --co-light: #5d3d2b; --co-dark: #f3e6cd; }
+[data-board='rosewood'] { --board: url('/boards/rosewood.webp'); --sq-light: #e8d8b8; --sq-dark: #672f25; --hl-move: rgb(222 168 48 / .52); --co-light: #5a251c; --co-dark: #f5e8d0; }
+[data-board='stone'] { --board: url('/boards/stone.webp'); --sq-light: #dddbd5; --sq-dark: #6f767c; --hl-move: rgb(96 150 196 / .55); --co-light: #3f464b; --co-dark: #ffffff; }
+[data-board='club'] { --board: url('/boards/club.webp'); --sq-light: #e9e6db; --sq-dark: #5f82a1; --hl-move: rgb(226 190 60 / .55); --co-light: #35516b; --co-dark: #ffffff; }
+[data-board='sage'] { --board: url('/boards/sage.webp'); --sq-light: #e1e3dd; --sq-dark: #688a7a; --hl-move: rgb(232 190 72 / .6); --co-light: #3c5a4c; --co-dark: #ffffff; }
+
+[data-xhess-theme='light'] {
+  --ground: #f3f2ef; --surface: #ffffff; --raised: #eae8e3; --sunken: #e6e4de;
+  --line: #d9d6cf; --line-strong: #83807a;
+  --ink: #1c1d1f; --ink-2: #51545a; --ink-3: #5b5e64;
+  --accent: #a32540; --accent-hover: #8d1c35; --on-accent: #ffffff; --accent-soft: #f3dde1; --accent-ink: #99203a;
+  --danger: #b3261e; --danger-soft: #fbdcd8; --ok: #11694a; --ok-soft: #d5efe2; --warn: #7a5200;
+  --shadow-1: 0 1px 2px rgb(40 36 30 / .14); --shadow-2: 0 10px 30px rgb(40 36 30 / .14); --shadow-3: 0 24px 70px rgb(40 36 30 / .25);
+  --scrim: rgb(30 28 26 / .5);
+  --focus: #1c1d1f;
+  --chart-grid: #e2dfd8; --chart-white: #ffffff; --chart-black: #4a4d52;
+}

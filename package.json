@@ -1,7 +1,7 @@
 {
-  "name": "chess",
+  "name": "xhess",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "GPL-3.0-only",
   "scripts": {
@@ -14,7 +14,6 @@
     "chess.js": "^1.4.0",
     "dexie": "^4.4.7",
     "react": "^19.3.1",
-    "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {

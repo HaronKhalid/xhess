@@ -1,0 +1,55 @@
+import { useMemo } from 'react';
+import { Board } from '../components/Board';
+import { BotFace } from '../components/BotFace';
+import { Icon } from '../components/Icon';
+import { GameRow } from '../components/GameRow';
+import { LoadError } from '../components/States';
+import { LearnBar, Recommended } from '../components/Train';
+import { BOTS } from '../lib/bots';
+import { go, type Route } from '../lib/route';
+import { live, puzzleStats, startGame, useGames } from '../lib/state';
+import { treeFromMoves, mainline, newTree } from '../lib/tree';
+import { analysis } from '../lib/state';
+import { formatClock } from '../components/Clock';
+import { opponentName } from './LiveGame';
+
+export function Home() {
+  const { game: g } = live.use();
+  const { games, error, retry } = useGames();
+  const p = puzzleStats.use();
+  const on = g && g.result === '*';
+  const end = useMemo(() => { const l = g ? mainline(treeFromMoves(g.moves, g.startFen)) : []; return l[l.length - 1]; }, [g]);
+  const turn = end?.fen.split(' ')[1], mine = g && (g.mode === 'pass' || turn === g.you);
+  const last = games?.find((x) => x.you);
+  const acts: { icon: string; name: string; note: string; to: Route; run?: () => void }[] = [
+    { icon: 'play', name: 'Play the computer', note: 'Eight bots, from first-timer to full engine', to: 'play' },
+    { icon: 'swap', name: 'Pass and play', note: 'Two people, one screen', to: 'game', run: () => startGame({ mode: 'pass', level: 1, you: 'w', tc: 'none' }) },
+    { icon: 'analyse', name: 'Analyse a position', note: 'Set up a line or paste a PGN', to: 'analysis', run: () => analysis.set({ tree: newTree(), current: 'n0', labels: {}, headers: {}, title: 'New analysis', result: '*' }) },
+    { icon: 'puzzle', name: 'Solve puzzles', note: `Rated ${p.rating}, ${p.streak ? `${p.streak} in a row` : 'start a new streak'}`, to: 'puzzles' },
+  ];
+  return (
+    <main className="page home" id="main">
+      <section className="hero">
+        <button className="hero-board" onClick={() => go(g ? 'game' : 'play')} aria-label={on ? 'Continue your game' : 'Open the board'}>
+          <Board fen={end?.fen ?? newTree().nodes.n0.fen} lastMove={end?.uci} orientation={g?.you ?? 'w'} coords={false} />
+        </button>
+        <div className="hero-side">
+          <div className="hero-text">
+            {on && g.mode === 'bot' && <BotFace bot={BOTS[g.level - 1]} size={64} mood={mine ? 'calm' : 'think'} />}
+            <h1>{on ? (g.mode === 'pass' ? 'Your game is waiting' : mine ? `Your move against ${opponentName(g)}` : `${opponentName(g)} is about to move`) : 'The board is set'}</h1>
+            <p className="num">{on ? `Move ${Math.floor(g.moves.length / 2) + 1}${g.clock.length ? `, ${formatClock(g.clock[g.clock.length - 1][g.you] - g.spent)} on your clock` : ', no clock'}` : 'Pick an opponent and play as many games as you like.'}</p>
+            <button className="btn primary big" onClick={() => go(on ? 'game' : 'play')}>{on ? 'Continue game' : 'Play now'}</button>
+          </div>
+          <ul className="acts-list">{acts.map((a) => <li key={a.name}><button onClick={() => { a.run?.(); go(a.to); }}><Icon name={a.icon} size={26} /><span><b>{a.name}</b><small>{a.note}</small></span><Icon name="next" size={18} /></button></li>)}</ul>
+        </div>
+      </section>
+      <LearnBar />
+      <Recommended />
+      <section className="recent" aria-labelledby="recent-h">
+        <header><h2 id="recent-h">Recent games</h2><button className="textbtn" onClick={() => go('library')}>See all{games ? ` ${games.length}` : ''}</button></header>
+        {error ? <LoadError text={error} retry={retry} /> : !games ? <div className="rows">{[0, 1, 2].map((i) => <div key={i} className="skeleton rowsk" />)}</div>
+          : last ? <div className="rows">{games.filter((x) => x.source !== 'classic').slice(0, 4).map((x) => <GameRow key={x.id} g={x} />)}</div> : <p className="empty-note">Your finished games will appear here.</p>}
+      </section>
+    </main>
+  );
+}

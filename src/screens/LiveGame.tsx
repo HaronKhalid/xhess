@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
+import { Board } from '../components/Board';
+import { BotFace, PersonFace, type Mood } from '../components/BotFace';
+import { Clock, formatClock } from '../components/Clock';
+import { Dialog } from '../components/Dialog';
+import { GameLayout, StepButtons, useStepKeys } from '../components/GameLayout';
+import { Icon } from '../components/Icon';
+import { MoveList } from '../components/MoveList';
+import { PlayerBar } from '../components/PlayerBar';
+import { SwipeTabs } from '../components/SwipeTabs';
+import { BOTS, sampleMove } from '../lib/bots';
+import { saveGame } from '../lib/db';
+import { engine } from '../lib/engine';
+import { outcome, outOfTime } from '../lib/outcome';
+import { epd } from '../lib/review';
+import { go } from '../lib/route';
+import { winFor } from '../lib/score';
+import { play, soundFor } from '../lib/sound';
+import { live, reviewing, startGame, useOpenings, type LiveGame as Live } from '../lib/state';
+import { mainline, splitUci, treeFromMoves } from '../lib/tree';
+import type { Color, Result } from '../lib/types';
+
+export const tcName = (tc: string) => (tc === 'none' ? 'No clock' : tc);
+const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', agreement: 'by agreement' };
+export const reasonText = (r: string) => REASON[r] ?? 'by ' + r;
+
+export const opponentName = (g: Live) => (g.mode === 'bot' ? BOTS[g.level - 1].name : 'Black');
+
+export function LiveGame() {
+  const { game } = live.use();
+  return game ? <Table key={game.id} g={game} /> : <NoGame />;
+}
+function NoGame() {
+  return (
+    <main className="page center" id="main"><div className="blank"><PersonFace initial="?" size={64} /><h1>No game on the board</h1><p>Pick an opponent and the board is yours.</p><button className="btn primary" onClick={() => go('play')}>Set up a game</button></div></main>
+  );
+}
+
+function Table({ g }: { g: Live }) {
+  const tree = useMemo(() => treeFromMoves(g.moves, g.startFen), [g.moves, g.startFen]);
+  const line = useMemo(() => mainline(tree), [tree]);
+  const [ply, setPly] = useState(g.moves.length);
+  const [confirm, setConfirm] = useState<'resign' | 'draw' | null>(null);
+  const [showEnd, setShowEnd] = useState(g.result !== '*');
+  const [chat, setChat] = useState<{ who: 'bot' | 'you'; text: string }[]>(() => (g.mode === 'bot' ? [{ who: 'bot', text: BOTS[g.level - 1].lines.hello }] : []));
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const openings = useOpenings().data;
+  const at = Math.min(ply, g.moves.length), end = line[line.length - 1], node = line[at];
+  const turn = end.fen.split(' ')[1] as Color, over = g.result !== '*';
+  const bot = g.mode === 'bot' ? BOTS[g.level - 1] : null;
+  const engineSide = g.mode === 'bot' && turn !== g.you && !over;
+  const orient: Color = (g.you === 'w') !== g.flipped ? 'w' : 'b';
+  const setGame = (p: Partial<Live>) => live.set((s) => ({ game: s.game && { ...s.game, ...p } }));
+
+  /* ----- clock ----- */
+  const timed = g.clock.length > 0, running = timed && !over && g.moves.length > 0;
+  const since = useRef(performance.now());
+  const [, tick] = useState(0);
+  /** Time on the live clock, even while looking back at earlier moves. */
+  const now = (c: Color) => (g.clock[g.clock.length - 1]?.[c] ?? 0) - (running && c === turn ? g.spent + performance.now() - since.current : 0);
+  const left = (c: Color) => {
+    const base = g.clock[Math.min(at === g.moves.length ? g.clock.length - 1 : at, g.clock.length - 1)]?.[c] ?? 0;
+    return at === g.moves.length && running && c === turn ? base - g.spent - (performance.now() - since.current) : base;
+  };
+  useEffect(() => {
+    since.current = performance.now();
+    if (!running) return;
+    const t = setInterval(() => tick((n) => n + 1), 100);
+    // Leaving the board pauses the game and keeps the time already used.
+    const pause = () => { const cur = live.get().game; if (cur && cur.id === g.id && cur.moves.length === g.moves.length && cur.result === '*') live.set({ game: { ...cur, spent: cur.spent + performance.now() - since.current } }); since.current = performance.now(); };
+    addEventListener('pagehide', pause);
+    return () => { clearInterval(t); removeEventListener('pagehide', pause); pause(); };
+  }, [running, g.moves.length, g.id]);
+  const lowAt = Math.min(30000, Number(g.tc.split('+')[0]) * 60000 * 0.15);
+  const isLow = (c: Color) => timed && !over && left(c) < lowAt;
+  const flagged = running && now(turn) <= 0;
+  const myLow = running && turn === g.you && now(g.you) < lowAt;
+  useEffect(() => { if (myLow) play('low'); }, [myLow]);
+
+  /* ----- finishing ----- */
+  const finish = (result: Result, reason: string, moves = g.moves, clock = g.clock) => {
+    live.set({ game: { ...g, moves, clock, result, reason, spent: 0 } });
+    const other = opponentName(g);
+    if (moves.length > 1) saveGame({
+      id: g.id, date: Date.now(), white: g.mode === 'pass' ? 'White' : g.you === 'w' ? 'You' : other, black: g.mode === 'pass' ? 'Black' : g.you === 'b' ? 'You' : other,
+      you: g.mode === 'pass' ? undefined : g.you, botLevel: g.mode === 'bot' ? g.level : undefined, timeControl: g.tc, result, reason, moves, startFen: g.startFen,
+      clocks: clock.length ? moves.map((_, i) => Math.round(clock[i + 1][i % 2 ? 'b' : 'w'] / 100) / 10) : undefined, source: 'played',
+    });
+    const won = result === '1/2-1/2' ? null : (result === '1-0') === (g.you === 'w');
+    if (bot) setChat((c) => [...c, { who: 'bot', text: won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win }]);
+    play(won === null ? 'draw' : won || g.mode === 'pass' ? 'win' : 'loss');
+    setTimeout(() => setShowEnd(true), 650);
+  };
+  useEffect(() => { if (flagged) { const o = outOfTime(g.moves, turn, g.startFen); finish(o.result, o.reason); } }, [flagged]);
+
+  /* ----- moving ----- */
+  const commit = (uci: string) => {
+    const c = new Chess(end.fen); let m;
+    try { m = c.move(splitUci(uci)); } catch { return; }
+    const moves = [...g.moves, m.lan];
+    let clock = g.clock;
+    if (timed) {
+      const last = clock[clock.length - 1], inc = Number(g.tc.split('+')[1]) * 1000;
+      const used = g.moves.length ? g.spent + performance.now() - since.current : 0;
+      clock = [...clock, { ...last, [turn]: Math.max(100, last[turn] - used + (g.moves.length ? inc : 0)) }];
+    }
+    since.current = performance.now();
+    setPly(moves.length);
+    const o = outcome(moves, g.startFen);
+    if (o) { finish(o.result, o.reason, moves, clock); return; }
+    play(soundFor(m.san));
+    if (bot && turn !== g.you && (m.san.includes('+') || (m.captured && Math.random() < 0.4))) setChat((k) => [...k, { who: 'bot', text: m.san.includes('+') ? bot.lines.check : bot.lines.capture }]);
+    setGame({ moves, clock, spent: 0, flipped: g.mode === 'pass' && passFlip ? moves.length % 2 === 1 : g.flipped });
+  };
+  const [passFlip, setPassFlip] = useState(false);
+
+  const commitRef = useRef(commit); commitRef.current = commit;
+  useEffect(() => {
+    if (!engineSide) return;
+    const ac = new AbortController(), e = BOTS[g.level - 1].engine, history = { startFen: g.startFen, moves: g.moves }, began = performance.now();
+    setError(false);
+    (async () => {
+      try {
+        const legal = new Chess(end.fen).moves({ verbose: true }).map((m) => m.lan);
+        let move: string | null;
+        if (e.kind === 'sample') {
+          const r = await engine.run({ fen: end.fen, history, limit: 'depth ' + e.depth, multipv: e.multipv, signal: ac.signal });
+          if (r.cancelled) return;
+          move = sampleMove(e, r.lines, legal, turn);
+        } else {
+          const r = await engine.run({ fen: end.fen, history, limit: 'movetime ' + e.movetime, elo: e.kind === 'elo' ? e.elo : undefined, signal: ac.signal });
+          if (r.cancelled) return;
+          move = r.best;
+        }
+        const wait = Math.max(0, 550 + Math.random() * 500 - (performance.now() - began));
+        await new Promise((r) => setTimeout(r, wait));
+        if (!ac.signal.aborted && move) commitRef.current(move);
+      } catch { if (!ac.signal.aborted) setError(true); }
+    })();
+    return () => ac.abort();
+  }, [engineSide, end.fen, g.id, attempt]);
+
+  const canUndo = !over && g.moves.length > (g.mode === 'pass' ? 0 : g.you === 'w' ? 0 : 1);
+  const takeBack = () => {
+    const n = g.mode === 'pass' ? 1 : turn === g.you ? 2 : 1, moves = g.moves.slice(0, Math.max(0, g.moves.length - n));
+    since.current = performance.now();
+    setPly(moves.length);
+    setGame({ moves, clock: timed ? g.clock.slice(0, moves.length + 1) : [], spent: 0 });
+  };
+  const [asking, setAsking] = useState(false);
+  const offerDraw = async () => {
+    setConfirm(null);
+    if (g.mode === 'pass') { finish('1/2-1/2', 'agreement'); return; }
+    setAsking(true);
+    setChat((c) => [...c, { who: 'you', text: 'Draw?' }]);
+    try {
+      const r = await engine.run({ fen: end.fen, limit: 'depth 10' });
+      const w = r.lines[0] ? winFor(r.lines[0].score, g.you) : 0;
+      if (g.moves.length >= 40 && w > 44 && live.get().game?.moves.length === g.moves.length) finish('1/2-1/2', 'agreement');
+      else setChat((c) => [...c, { who: 'bot', text: g.moves.length < 40 ? 'A bit early for that. Let’s play on.' : 'No thanks, I like my position.' }]);
+    } catch { setChat((c) => [...c, { who: 'bot', text: 'Let’s play on.' }]); }
+    setAsking(false);
+  };
+
+  const steps = { first: () => setPly(0), prev: () => setPly(Math.max(0, at - 1)), next: () => setPly(Math.min(g.moves.length, at + 1)), last: () => setPly(g.moves.length), flip: () => setGame({ flipped: !g.flipped }) };
+  useStepKeys(steps);
+
+  const won = over ? (g.result === '1/2-1/2' ? null : (g.result === '1-0') === (g.you === 'w')) : undefined;
+  const mood: Mood = over ? (won === null ? 'calm' : won ? 'sad' : 'glad') : engineSide ? 'think' : 'calm';
+  const opening = useMemo(() => { if (!openings) return; for (let i = Math.min(at, 36); i > 0; i--) { const h = openings[epd(line[i].fen)]; if (h) return h; } }, [openings, line, at]);
+  const bar = (c: Color) => {
+    const mine = g.mode !== 'pass' && c === g.you;
+    const name = g.mode === 'pass' ? (c === 'w' ? 'White' : 'Black') : mine ? 'You' : opponentName(g);
+    return (
+      <PlayerBar key={c} name={name} color={c} fen={node.fen} active={!over && turn === c}
+        face={g.mode === 'pass' ? <PersonFace initial={c === 'w' ? 'W' : 'B'} tone={c} /> : mine ? <PersonFace initial="Y" /> : <BotFace bot={bot!} mood={mood} />}
+        note={!mine && engineSide && c === turn ? <span className="thinking"><i /><i /><i />thinking</span> : !mine && bot ? bot.title : undefined}
+        clock={timed ? <Clock ms={left(c)} active={!over && turn === c && g.moves.length > 0} low={isLow(c)} label={`${name} clock`} /> : undefined} />
+    );
+  };
+  const review = () => { reviewing.set({ id: g.id, ply: 0 }); go('review'); };
+  const rematch = () => { startGame({ mode: g.mode, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc }); };
+
+  const moves = (
+    <div className="stack fill">
+      <div className="opening-name">{opening ? <><span className="eco num">{opening[0]}</span>{opening[1]}</> : g.moves.length ? 'Your own path' : 'Starting position'}</div>
+      {error && <div className="inline-error" role="alert"><Icon name="warn" /><p>{opponentName(g)} couldn’t move because the engine didn’t start.</p><button className="btn small" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}
+      <MoveList tree={tree} current={node.id} onSelect={(id) => setPly(line.findIndex((n) => n.id === id))} result={g.result} empty="Make the first move. White starts." />
+      <TypeMove disabled={over || engineSide} onMove={(san) => { try { commit(new Chess(end.fen).move(san).lan); return true; } catch { return false; } }} />
+    </div>
+  );
+  const talk = (
+    <div className="stack fill">
+      {bot && <div className="bot-card"><BotFace bot={bot} size={56} mood={mood} /><div><b>{bot.name}, {bot.title.toLowerCase()} level</b><p>{bot.bio}</p></div></div>}
+      <div className="talk" aria-live="polite">{chat.slice(-6).map((c, i) => <p key={i} className={c.who}>{c.text}</p>)}{g.mode === 'pass' && <p className="bot">Two players, one screen. Pass the device after each move.</p>}</div>
+      <dl className="facts"><div><dt>Time control</dt><dd className="num">{tcName(g.tc)}</dd></div><div><dt>Moves played</dt><dd className="num">{Math.ceil(g.moves.length / 2)}</dd></div>{g.mode === 'pass' && <div><dt>Turn board each move</dt><dd><button role="switch" aria-checked={passFlip} aria-label="Turn board each move" className="switch" onClick={() => setPassFlip(!passFlip)}><i /></button></dd></div>}</dl>
+    </div>
+  );
+  return (
+    <>
+      <GameLayout title={`Game against ${opponentName(g)}`} top={bar(orient === 'w' ? 'b' : 'w')} bottom={bar(orient)}
+        board={
+          <Board fen={node.fen} orientation={orient} lastMove={node.uci} movable={over || at !== g.moves.length ? null : g.mode === 'pass' ? 'both' : g.you} onMove={commit}>
+            {!over && at !== g.moves.length && <button className="back-to-live" onClick={steps.last}>Back to the game</button>}
+          </Board>
+        }
+        panel={
+          <>
+            <SwipeTabs label="Game panel" tabs={[{ id: 'moves', name: 'Moves', body: moves }, { id: 'table', name: 'Table', body: talk }]} />
+            <div className="controls">
+              <StepButtons s={steps} atStart={at === 0} atEnd={at === g.moves.length} />
+              {over ? (
+                <div className="acts"><button className="btn primary" onClick={review} disabled={g.moves.length < 2}><Icon name="insights" />Review game</button><button className="btn" onClick={rematch}><Icon name="retry" />Rematch</button></div>
+              ) : (
+                <div className="acts three"><button className="btn" onClick={takeBack} disabled={!canUndo}><Icon name="undo" />Take back</button><button className="btn" onClick={() => setConfirm('draw')} disabled={asking || g.moves.length < 2}><Icon name="draw" />Draw</button><button className="btn" onClick={() => setConfirm('resign')}><Icon name="flag" />Resign</button></div>
+              )}
+            </div>
+            <p className="sr" aria-live="polite">{end.san && `${turn === 'w' ? 'Black' : 'White'} played ${end.san}`}{myLow && '. You are low on time'}</p>
+          </>
+        } />
+      <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm === 'resign' ? 'Resign this game?' : g.mode === 'pass' ? 'Call it a draw?' : 'Offer a draw?'}>
+        <p>{confirm === 'resign' ? `${g.mode === 'pass' ? (turn === 'w' ? 'Black' : 'White') : opponentName(g)} wins, and you can review the game straight away.` : g.mode === 'pass' ? 'Both players agree to share the point.' : `${opponentName(g)} will think about the position before answering.`}</p>
+        <div className="dialog-acts"><button className="btn" onClick={() => setConfirm(null)}>Keep playing</button>
+          {confirm === 'resign' ? <button className="btn danger" onClick={() => { setConfirm(null); const loser = g.mode === 'pass' ? turn : g.you; finish(loser === 'w' ? '0-1' : '1-0', 'resignation'); }}>Resign</button> : <button className="btn primary" onClick={offerDraw}>{g.mode === 'pass' ? 'Agree a draw' : 'Offer draw'}</button>}</div>
+      </Dialog>
+      <Dialog open={over && showEnd} onClose={() => setShowEnd(false)} className={`ending ${g.mode === 'pass' || won ? 'win' : won === null ? 'draw' : 'loss'}`}
+        title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${g.result === '1-0' ? 'White' : 'Black'} wins` : won ? 'You won' : `${opponentName(g)} won`}>
+        <div className="ending-art">{bot ? <BotFace bot={bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
+        <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {Math.ceil(g.moves.length / 2)} moves</p>
+        {bot && <p className="quote">“{won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}
+        <div className="dialog-acts col"><button className="btn primary big" onClick={review} disabled={g.moves.length < 2}><Icon name="insights" />Review game</button><div className="two"><button className="btn" onClick={rematch}>Rematch</button><button className="btn" onClick={() => go('play')}>New opponent</button></div></div>
+      </Dialog>
+    </>
+  );
+}
+
+function TypeMove({ disabled, onMove }: { disabled: boolean; onMove: (san: string) => boolean }) {
+  const [v, setV] = useState(''), [bad, setBad] = useState(false);
+  return (
+    <form className="typemove" onSubmit={(e) => { e.preventDefault(); if (!v.trim()) return; if (onMove(v.trim())) { setV(''); setBad(false); } else setBad(true); }}>
+      <label htmlFor="type-move">Type a move</label>
+      <input id="type-move" value={v} disabled={disabled} placeholder="Nf3" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={bad} aria-describedby="type-move-err" onChange={(e) => { setV(e.target.value); setBad(false); }} />
+      <span id="type-move-err" role="alert">{bad ? 'Not a legal move here' : ''}</span>
+    </form>
+  );
+}
+export { formatClock };

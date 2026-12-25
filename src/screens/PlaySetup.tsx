@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { BotFace } from '../components/BotFace';
+import { Icon } from '../components/Icon';
+import { Piece } from '../components/pieces';
+import { BOTS } from '../lib/bots';
+import { go } from '../lib/route';
+import { createStore } from '../lib/store';
+import { settings, startGame } from '../lib/state';
+import type { Color } from '../lib/types';
+
+export const TIMES = [['none', 'No clock', 'Take all day'], ['3+2', '3 + 2', 'Blitz'], ['5+0', '5 + 0', 'Blitz'], ['10+0', '10 + 0', 'Rapid'], ['15+10', '15 + 10', 'Rapid']] as const;
+const last = createStore<{ level: number; side: Color | 'random'; tc: string }>('xhess.setup', { level: 3, side: 'w', tc: '10+0' });
+
+export function SidePicker({ side, onSide }: { side: Color | 'random'; onSide: (s: Color | 'random') => void }) {
+  const look = settings.use();
+  return (
+    <fieldset className="choice"><legend>Your side</legend><div className="sides">
+      {(['w', 'random', 'b'] as const).map((s) => (
+        <label key={s}><input type="radio" name="side" checked={side === s} onChange={() => onSide(s)} /><span>
+          <i className={`sidepic ${s}`}>{s !== 'b' && <em><Piece type="k" color="w" set={look.pieces} style={look.style} /></em>}{s !== 'w' && <em><Piece type="k" color="b" set={look.pieces} style={look.style} /></em>}</i>{s === 'w' ? 'White' : s === 'b' ? 'Black' : 'Surprise me'}</span></label>
+      ))}</div></fieldset>
+  );
+}
+export function TimePicker({ tc, onTc }: { tc: string; onTc: (t: string) => void }) {
+  return (
+    <fieldset className="choice"><legend>Clock</legend><div className="times">
+      {TIMES.map(([id, name, note]) => <label key={id}><input type="radio" name="tc" checked={tc === id} onChange={() => onTc(id)} /><span><b className="num">{name}</b><small>{note}</small></span></label>)}
+    </div></fieldset>
+  );
+}
+
+export function PlaySetup() {
+  const s = last.use(), bot = BOTS[s.level - 1];
+  const [busy, setBusy] = useState(false);
+  const start = () => { setBusy(true); startGame({ mode: 'bot', level: s.level, you: s.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : s.side, tc: s.tc }); go('game'); };
+  return (
+    <main className="page setup" id="main">
+      <h1>Who do you want to play?</h1>
+      <div className="setup-grid">
+        <fieldset className="bots"><legend className="sr">Opponent</legend>
+          {BOTS.map((b) => (
+            <label key={b.level}><input type="radio" name="bot" checked={s.level === b.level} onChange={() => last.set({ level: b.level })} />
+              <span className="bot"><BotFace bot={b} size={96} mood={s.level === b.level ? 'glad' : 'calm'} /><b>{b.title}</b><small>{b.name}</small></span></label>
+          ))}
+        </fieldset>
+        <div className="setup-side">
+          <section className="chosen" aria-live="polite">
+            <BotFace bot={bot} size={88} mood="glad" />
+            <div><h2>{bot.name}</h2><p className="strength"><span className="pips" aria-hidden="true">{BOTS.map((b) => <i key={b.level} className={b.level <= s.level ? 'on' : ''} />)}</span>{bot.strength}</p></div>
+            <p>{bot.bio}</p>
+          </section>
+          <SidePicker side={s.side} onSide={(side) => last.set({ side })} />
+          <TimePicker tc={s.tc} onTc={(tc) => last.set({ tc })} />
+          <button className="btn primary big" onClick={start} disabled={busy}>Play {bot.name}</button>
+          <div className="two"><button className="btn" onClick={() => { startGame({ mode: 'pass', level: 1, you: 'w', tc: s.tc }); go('game'); }}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
+        </div>
+      </div>
+    </main>
+  );
+}
