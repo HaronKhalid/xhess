@@ -139,7 +139,7 @@
   .app:is(.route-lesson, .route-drill, .route-rush, .route-battle, .route-analysis):has(> main.game) nav.foot { display: none; }
   .app:is(.route-lesson, .route-drill, .route-rush, .route-battle, .route-analysis) .game .table { --bs: min(100vw, 100dvh - 92px - var(--bar) - 150px); }
   .focus-under .hearts { flex-wrap: nowrap; } .focus-under .hearts small { flex-basis: auto; margin-left: 8px; } .focus-under .hearts > span { font-size: 24px; }
-  .app.route-game nav.foot, .app.route-solve nav.foot, .app.route-daily nav.foot { display: none; }
+  .app.route-lesson nav.foot, .app.route-drill nav.foot, .app.route-game nav.foot, .app.route-solve nav.foot, .app.route-daily nav.foot { display: none; }
   .page.home .playbar { margin-inline: -16px; padding: var(--sp-3) 16px; }
 }
 /* Short phones: the words get the coach's space. */
