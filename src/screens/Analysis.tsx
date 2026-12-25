@@ -6,6 +6,7 @@ import { EngineLines } from '../components/EngineLines';
 import { EvalBar } from '../components/EvalBar';
 import { GameLayout, StepButtons, useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
+import { usePhone } from '../components/Focus';
 import { MoveList } from '../components/MoveList';
 import { PlayerBar } from '../components/PlayerBar';
 import { SwipeTabs } from '../components/SwipeTabs';
@@ -28,6 +29,7 @@ export function openInAnalysis(g: Pick<GameRecord, 'white' | 'black' | 'moves' |
 const seen = new Map<string, { lines: EngineLine[]; depth: number }>();
 
 export function Analysis() {
+  const phone = usePhone();
   const a = analysis.use(), s = settings.use();
   const status = useSyncExternalStore(engine.subscribe, engine.getStatus);
   const node = a.tree.nodes[a.current] ?? a.tree.nodes[a.tree.root];
@@ -72,7 +74,7 @@ export function Analysis() {
   const bar = (c: 'w' | 'b') => { const name = a.headers[c === 'w' ? 'White' : 'Black'] || (c === 'w' ? 'White' : 'Black'); return <PlayerBar name={name} color={c} fen={node.fen} active={node.fen.split(' ')[1] === c} face={<PersonFace initial={name[0]} tone={name === 'You' ? 'you' : c} />} />; };
 
   return (
-    <GameLayout title="Analysis board" top={bar(orient === 'w' ? 'b' : 'w')} bottom={bar(orient)}
+    <GameLayout title="Analysis board" top={phone ? <div className="puzzle-top"><button className="iconbtn" aria-label="Back" onClick={() => go('home')}><Icon name="prev" /></button><b>Analyse</b><span /></div> : bar(orient === 'w' ? 'b' : 'w')} bottom={phone ? null : bar(orient)}
       bar={s.engineOn ? <EvalBar score={score} orientation={orient} /> : undefined}
       board={<Board fen={node.fen} orientation={orient} movable="both" lastMove={node.uci} onMove={(m) => playLine([m])} arrows={arrows} badge={a.labels[node.id] ? { square: node.uci.slice(2, 4), label: a.labels[node.id] } : null} />}
       panel={

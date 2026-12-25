@@ -15,6 +15,7 @@ import type { Color, Puzzle } from '../lib/types';
 import { pickPuzzle } from '../lib/race';
 import { go, useParam } from '../lib/route';
 import { THEMES } from '../lib/themes';
+import { consolation, cue, hintFor, praise } from '../lib/puzzleTalk';
 import { countToday } from '../lib/training';
 
 export function openPuzzle(p: Puzzle) {
@@ -87,9 +88,13 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
   const arrows: Arrow[] = hint === 2 && want ? [{ from: want.slice(0, 2), to: want.slice(2, 4), kind: 'best' }] : [];
   const sans = useMemo(() => { const t = fenAfter([p.setup]); return p.solution.map((m) => t.move(splitUci(m)).san); }, [p]);
   const sideName = side === 'w' ? 'White' : 'Black';
-  const [title, text] = phase === 'intro' ? [`${sideName} to play`, 'Watch the last move.'] : phase === 'wrong' ? ['Not that one', 'It lets your opponent off the hook. Look again.']
-    : phase === 'solved' ? [clean.current ? 'Solved' : 'Got there', `${p.theme}: ${sans.join(' ')}`] : phase === 'shown' ? ['Here’s how it goes', `${p.theme}: ${sans.join(' ')}`]
-      : step > 0 ? ['Keep going', 'Good. There’s more to find.'] : [`${sideName} to play`, 'Find the move that wins.'];
+  const n = s.log.length + step;
+  const [title, text] = phase === 'intro' ? [`${sideName} to play`, 'Watch the last move.']
+    : phase === 'wrong' ? [`${c.history().slice(-1)[0]} is incorrect`, consolation(n)]
+      : phase === 'solved' ? [clean.current ? 'Solved!' : 'Got there', `${p.theme}: ${sans.join(' ')}`]
+        : phase === 'shown' ? ['Here’s how it goes', `${p.theme}: ${sans.join(' ')}`]
+          : hint && want ? ['Hint', hint === 1 ? hintFor(c.fen(), want) : `Play ${sans[step]}.`]
+            : step > 0 ? [`${sans[step - 2]} is correct`, praise(n)] : [`${sideName} to play`, cue(p.tags)];
   const board = <div className={`shaker ${phase}`}><Board fen={c.fen()} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={phase === 'solve' ? side : null} onMove={onMove} lastMove={bad ?? moves[moves.length - 1]} arrows={arrows} hints={hint === 1 && want ? [want.slice(0, 2)] : []} badge={bad ? { square: bad.slice(2, 4), label: 'mistake' } : phase === 'solved' ? { square: moves[moves.length - 1].slice(2, 4), label: 'best' } : null} /></div>;
   if (phone) {
     const { level, into } = puzzleLevel(s.done.length);

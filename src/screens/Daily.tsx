@@ -9,6 +9,7 @@ import { LoadError, Loading } from '../components/States';
 import { BOTS } from '../lib/bots';
 import { daily, dailyPuzzle, dailyStreak, HEARTS } from '../lib/daily';
 import { go } from '../lib/route';
+import { consolation, cue, hintFor, praise } from '../lib/puzzleTalk';
 import { play, soundFor } from '../lib/sound';
 import { usePuzzles } from '../lib/state';
 import { countToday, dayKey } from '../lib/training';
@@ -64,12 +65,12 @@ function Today({ p, today }: { p: Puzzle; today: string }) {
   const solution = () => { setShown(true); setBad(null); full.slice(moves.length).forEach((_, i) => later(() => { setMoves(full.slice(0, moves.length + i + 1)); play('move'); }, 650 * (i + 1))); };
 
   const sideName = side === 'w' ? 'White' : 'Black';
-  const [tone, title, text] = bad ? ['bad', `${fenAfter(moves).move(splitUci(bad)).san} is incorrect`, lost >= HEARTS ? 'That was the last heart. Come back tomorrow, or see the answer.' : 'That’s a heart down, but you have more chances.']
+  const [tone, title, text] = bad ? ['bad', `${fenAfter(moves).move(splitUci(bad)).san} is incorrect`, lost >= HEARTS ? 'That was the last heart. Come back tomorrow, or see the answer.' : `That’s a heart down. ${consolation(lost)}`]
     : finished ? ['ok', shown ? 'Here’s how it goes' : 'Solved', `${p.theme}. ${p.solution.map((_, i) => sanAt(i + 1)).join(' ')}${shown ? '' : '. See you tomorrow.'}`]
       : out ? ['bad', 'Out of hearts', 'Come back tomorrow for a new one, or see the answer.']
-        : hint ? ['', 'Hint', hint === 1 ? 'Look for a move with this piece.' : 'This is the move.']
-          : moves.length > 2 ? ['ok', `${sanAt(moves.length - 2)} is correct`, 'Nice. Keep going.']
-            : ['', `${sideName} to move`, `Today’s theme: ${p.theme.toLowerCase()}. Only one move is best.`];
+        : hint ? ['', 'Hint', hint === 1 ? hintFor(position.fen(), want) : `Play ${sanAt(moves.length)}.`]
+          : moves.length > 2 ? ['ok', `${sanAt(moves.length - 2)} is correct`, praise(moves.length)]
+            : ['', `${sideName} to move`, cue(p.tags)];
 
   const board = <Board fen={position.fen()} orientation={side} movable={myTurn ? side : null} onMove={onMove} lastMove={bad ?? moves[moves.length - 1]} hints={hint === 1 && want ? [want.slice(0, 2)] : []}
     arrows={hint === 2 && want ? [{ from: want.slice(0, 2), to: want.slice(2, 4), kind: 'best' } as Arrow] : []} badge={bad ? { square: bad.slice(2, 4), label: 'miss' } : null} />;
