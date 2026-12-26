@@ -1,36 +1,241 @@
 # Xhess
 
-Free, unlimited chess in the browser: eight bots, Stockfish analysis, game review with a coach, 4,300 puzzles, puzzle rush and battles, 30 lessons, endgame practice and insights. Also a board editor, an opening explorer, PGN import and export, daily puzzles, achievements, and pass and play with saved local opponents. No account and no server. Games stay in your browser; Settings can save a backup.
+**Free, unlimited chess in your browser.** Play eight bots, analyse with Stockfish, review your games with a coach, solve puzzles and learn. No account, no server, no tracking: everything runs on your own device.
 
-Play it at https://haronkhalid.github.io/xhess/
+### ▶ [Play it at haronkhalid.github.io/xhess](https://haronkhalid.github.io/xhess/)
 
-    npm install
-    npm run dev      # start locally
-    npm test         # logic tests
-    npm run build    # type check, then a static site in dist/
+[![Test and deploy](https://github.com/HaronKhalid/xhess/actions/workflows/deploy.yml/badge.svg)](https://github.com/HaronKhalid/xhess/actions/workflows/deploy.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-b5304f)
+![React 19](https://img.shields.io/badge/React-19-149eca)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Engine](https://img.shields.io/badge/engine-Stockfish%2019%20(WASM)-6b8f71)
 
-Every push to `main` is tested and published by `.github/workflows/deploy.yml`.
+## Screenshots
 
-| Folder | What it holds |
+### Phone
+
+| Home | Game | Game review | Puzzles |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile-home.webp" width="200" alt="Home screen"> | <img src="docs/screenshots/mobile-game.webp" width="200" alt="Game against a bot"> | <img src="docs/screenshots/mobile-coach.webp" width="200" alt="Move-by-move review with the coach"> | <img src="docs/screenshots/mobile-puzzle.webp" width="200" alt="Puzzle solving"> |
+| **Analysis** | **Opening explorer** | **Progress** | **Play bots** |
+| <img src="docs/screenshots/mobile-analysis.webp" width="200" alt="Analysis with engine lines"> | <img src="docs/screenshots/mobile-explorer.webp" width="200" alt="Opening explorer"> | <img src="docs/screenshots/mobile-progress.webp" width="200" alt="Progress and activity"> | <img src="docs/screenshots/mobile-bots.webp" width="200" alt="Bot picker"> |
+
+### Desktop
+
+| Analysis | Game review |
+| :---: | :---: |
+| <img src="docs/screenshots/web-analysis.webp" width="420" alt="Analysis board on desktop"> | <img src="docs/screenshots/web-coach.webp" width="420" alt="Game review on desktop"> |
+| **Game** | **Opening explorer** |
+| <img src="docs/screenshots/web-game.webp" width="420" alt="Game on desktop"> | <img src="docs/screenshots/web-explorer.webp" width="420" alt="Opening explorer on desktop"> |
+| **Board editor** | **Progress** |
+| <img src="docs/screenshots/web-editor.webp" width="420" alt="Board editor"> | <img src="docs/screenshots/web-progress.webp" width="420" alt="Progress screen"> |
+
+*Screenshots use made-up demo data.*
+
+## Features
+
+| Area | What you get |
 | --- | --- |
-| `src/lib` | Engine worker, bots, review, coach, PGN, clocks, storage |
-| `src/screens`, `src/components` | The interface |
-| `src/styles/tokens.css` | Every colour, space, radius, shadow and type size |
-| `public` | Engine, piece sets, boards, puzzles, openings, classic games |
-| `design/art2d`, `design/3d` | Scripts that draw the 2D pieces and sculpt the 3D ones (Blender 5.3) |
-| `src/lib/lessons.ts` | Courses, lessons and endgame exercises |
-| `tools/puzzles.mjs` | Rebuilds `public/puzzles.json` from the Lichess puzzle database |
-| `tools/openings.mjs` | Rebuilds `public/openings.json` and `explorer.json` from the lichess-org/chess-openings tables |
-| `3rd-party-licenses` | Notices and licence texts for everything not written for Xhess |
+| **Play** | Eight bots from first-timer to full Stockfish, clocks with increment, take-back, hints, a coach who comments as you play |
+| **Friends on one device** | Pass and play with named, saved opponents and a head-to-head score |
+| **Analyse** | Three engine lines, evaluation bar, variations, full game report from any line |
+| **Review** | Every move labelled, accuracy for both sides, evaluation graph, retry your mistakes |
+| **Openings** | Explorer over the named openings, with your own results on each move |
+| **Set up** | Board editor with FEN in and out; analyse it or play from it |
+| **PGN** | Import files with many games, variations and comments; export one game or your library |
+| **Puzzles** | 4,300 rated puzzles by theme, daily puzzle, rush, battles against bots |
+| **Learn** | 30 lessons and endgame exercises |
+| **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
+| **Your data** | Stays in your browser; save and restore a backup file |
 
-Each piece set is one picture per style in `public/pieces` (columns K Q R B N P, white above black), listed in `src/components/pieces.tsx`.
+## Architecture
+
+Xhess is a **static single-page app**. GitHub Pages only hands out files; all the chess happens in the browser.
+
+```mermaid
+flowchart LR
+    subgraph Host["GitHub Pages (static files only)"]
+        A["App bundle<br/>HTML, JS, CSS"]
+        D["Data<br/>puzzles, openings, classics"]
+        E["Stockfish<br/>JS + WASM"]
+    end
+    subgraph Browser
+        subgraph Main["Main thread"]
+            UI["Screens and components<br/>src/screens, src/components"]
+            LIB["Chess logic<br/>src/lib + chess.js"]
+            ST["Stores<br/>useSyncExternalStore"]
+        end
+        W["Web Worker<br/>Stockfish engine"]
+        LS[("localStorage<br/>settings, progress, open boards")]
+        DB[("IndexedDB<br/>saved games, via Dexie")]
+    end
+    A --> UI
+    D -- "fetched when needed" --> LIB
+    E --> W
+    UI <--> LIB
+    UI <--> ST
+    ST <--> LS
+    LIB <--> DB
+    LIB <-- "UCI text messages" --> W
+```
+
+### Layers
+
+| Layer | Where | Responsibility |
+| --- | --- | --- |
+| Screens | [`src/screens`](src/screens) | One file per page; chosen by the URL hash (`#analysis`, `#lesson/fork`) |
+| Components | [`src/components`](src/components) | Board, clocks, move list, evaluation bar, dialogs, phone layout |
+| Logic | [`src/lib`](src/lib) | Plain TypeScript with no interface code, so it can be unit tested |
+| Styles | [`src/styles`](src/styles) | Hand-written CSS; every colour and size is a token in `tokens.css` |
+| Data | [`public`](public) | Engine, piece sets, boards, fonts, puzzles, openings |
+
+**Routing** is a small hash router ([`route.ts`](src/lib/route.ts)), so deep links work on static hosting. **State** lives in tiny persisted stores ([`store.ts`](src/lib/store.ts)) read with React's `useSyncExternalStore`; there is no state library. **Phones** get their own full-width board layout ([`Focus.tsx`](src/components/Focus.tsx)).
+
+### A game move, end to end
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Board
+    participant Game as LiveGame
+    participant Rules as chess.js
+    participant Engine as engine.ts
+    participant SF as Stockfish worker
+    You->>Board: drag or tap a move
+    Board->>Game: onMove("e2e4")
+    Game->>Rules: is it legal? has the game ended?
+    Game->>Game: update clock, save to localStorage
+    Game->>Engine: run(position, bot limits)
+    Engine->>SF: position ... / go ...
+    SF-->>Engine: info lines, then bestmove
+    Engine-->>Game: candidate moves
+    Game->>Board: bot plays its reply
+    Note over Game: when the game ends it is stored in IndexedDB
+```
+
+## How the engine works
+
+Xhess uses [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), the *lite, single-threaded* WebAssembly build (about 1.9 MB, cached by the browser after the first load). Single-threaded matters: it needs no special server headers, so it runs on GitHub Pages and on phones.
+
+[`engine.ts`](src/lib/engine.ts) is the only file that talks to it:
+
+1. **Start** on first use: create a Web Worker, send `uci`, wait for `readyok` (20 s limit, with a blob-URL fallback for strict browsers).
+2. **Queue** jobs so only one search runs at a time.
+3. **Search**: set options, send `position ...` and `go depth N` or `go movetime N`.
+4. **Stream** each `info` line back to the screen (scores are converted to White's point of view).
+5. **Cancel** with `stop` as soon as you move on, so the interface never waits on an old search.
+
+The board never freezes because the search runs off the main thread. **Rules are not the engine's job:** legality, check, castling, en passant, promotion and draws come from [chess.js](https://github.com/jhlywa/chess.js).
+
+| Used for | Search |
+| --- | --- |
+| Analysis board | depth 14, 18 or 22, three lines |
+| Game review | depth 14, two lines, every position |
+| Coach while you play | depth 12 |
+| Draw offers | depth 10 |
+
+### The eight bots
+
+A weak bot that simply searches less still plays strangely, so levels are built in three ways:
+
+| Level | Name | Approx. strength | How it chooses a move |
+| :---: | --- | --- | --- |
+| 1 | Pip | New to chess | Depth 3, samples from 12 candidates, 22% completely random |
+| 2 | Juno | Knows the basics | Depth 5, samples from 9, 9% random |
+| 3 | Moss | Steady beginner | Depth 8, samples from 6, 2% random |
+| 4 | Bram | 1400 | Stockfish `UCI_Elo` limiter, 0.2 s |
+| 5 | Odette | 1750 | `UCI_Elo`, 0.3 s |
+| 6 | Ravi | 2100 | `UCI_Elo`, 0.45 s |
+| 7 | Ilse | 2500 | `UCI_Elo`, 0.7 s |
+| 8 | Zero | Full strength | No limit, 1.2 s |
+
+"Sampling" means: the better a candidate move, the more likely it is picked, so mistakes look human. The strengths are estimates, not measured ratings.
+
+### How game review works
+
+```mermaid
+flowchart TD
+    G["Game moves"] --> E["Evaluate every position<br/>depth 14, best two moves"]
+    E --> W["Turn each score into a win chance, 0 to 100"]
+    W --> D["Drop = win chance before − after"]
+    D --> L["Label the move"]
+    D --> A["Accuracy per move, then per game and phase"]
+    L --> T["Name the mistake: hung piece, missed tactic,<br/>missed or allowed mate, endgame slip"]
+    T --> P["Recommendations: puzzles and lessons to practise"]
+```
+
+Win chance uses the curve [Lichess publishes](https://lichess.org/page/accuracy): `50 + 50 × (2 / (1 + e^(−0.00368208 × centipawns)) − 1)`.
+
+| Label | Rule (drop in win chance) |
+| --- | --- |
+| Book | Still inside a named opening, drop under 10 |
+| Brilliant | A sound piece sacrifice that is best or excellent |
+| Great | The one good move: at least 15 better than the second |
+| Best | The engine's first choice |
+| Excellent / Good | Under 2 / under 5 |
+| Inaccuracy / Mistake / Blunder | 5 or more / 10 or more / 20 or more |
+| Miss | The opponent slipped and you let them off |
+
+These are Xhess's own rules; numbers will not match other sites exactly.
+
+## Data and storage
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Finished and imported games | IndexedDB | Room for thousands, with their evaluations |
+| Settings, profile, ratings, progress | localStorage (`xhess.*`) | Damaged values are dropped field by field instead of breaking a screen |
+| Puzzles, openings, classic games | `public/*.json` | Fetched only when a screen needs them |
+
+Nothing is sent anywhere. **Clearing your browser data deletes your games**, so use *Settings → Save a backup* to keep a copy or move to another device.
+
+## Development
+
+Use Node.js 24, the version the deployment uses.
+
+```bash
+npm install
+npm run dev      # start locally
+npm test         # unit tests
+npm run build    # type check, then a static site in dist/
+npm run preview  # serve the built site
+```
+
+### Tests
+
+[Vitest](https://vitest.dev) covers the logic in `src/lib`: legal move counts (perft) on standard test positions, special moves and draws, PGN, FEN checks, review labels, training, saved-data recovery and backups.
+
+### Deployment
+
+Every push to `main` runs [the workflow](.github/workflows/deploy.yml): install, test, build, publish to GitHub Pages. A failing test stops the release.
+
+### Project layout
+
+```
+src/
+  screens/        one file per page
+  components/     board and shared interface pieces
+  lib/            engine, rules helpers, review, bots, PGN, storage, tests
+  styles/         tokens and stylesheets
+public/
+  engine/         Stockfish (GPL-3.0, unmodified)
+  pieces/ boards/ bots/ fonts/
+  *.json          puzzles, openings, explorer tree, classic games
+design/           scripts that draw the 2D pieces and render the 3D ones (Blender)
+tools/            rebuild puzzles.json, openings.json and explorer.json from Lichess data
+3rd-party-licenses/
+docs/screenshots/
+```
+
+Lessons and endgame exercises are in [`src/lib/lessons.ts`](src/lib/lessons.ts). Each piece set is one picture per style in `public/pieces` (columns K Q R B N P, White above Black), listed in `src/components/pieces.tsx`.
 
 ## Not built yet
 
-Playing a friend online, battles between people and a worldwide leaderboard all need a server and accounts. Until then the leaderboard shows records from your own device, and battle bots are simulated from their level.
+Online play with a friend, battles between people and a worldwide leaderboard all need a server and accounts. Until then the leaderboard shows records from your own device and battle bots are simulated from their level. The app also needs a connection to load; it is not yet installable for offline use.
 
-## Licences
+## Licence
 
-Xhess's own code, artwork and lessons are [MIT](LICENSE), copyright (c) 2026 Haron Khalid.
+Xhess's own code, artwork and lessons are **[MIT](LICENSE)**, © 2026 Haron Khalid.
 
-Third-party components keep their own licences. In particular the chess engine, [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), is GPL-3.0; it is shipped unmodified and runs as a separate program. Notices, full licence texts and how to get the engine's source are in [3rd-party-licenses](3rd-party-licenses/README.md). The same folder is published with the site and linked from Settings.
+Third-party parts keep their own licences. The chess engine, Stockfish.js, is **GPL-3.0**; it is shipped unmodified and runs as a separate program. Puzzles and opening names are CC0 from Lichess, chess.js is BSD-2-Clause, Dexie is Apache-2.0, React is MIT, and the fonts are under the SIL Open Font License. Full texts and how to get the engine's source are in [3rd-party-licenses](3rd-party-licenses/README.md).
+
+Xhess is not affiliated with Chess.com, Lichess or the Stockfish project.
