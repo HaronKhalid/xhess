@@ -45,6 +45,7 @@
 | **PGN** | Import files with many games, variations and comments; export one game or your library |
 | **Puzzles** | 4,300 rated puzzles by theme, daily puzzle, rush, battles against bots |
 | **Learn** | 30 lessons and endgame exercises |
+| **Voice** | Welcome by name, lessons and endgames read aloud, a talking coach; mute any time |
 | **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
 | **Your data** | Stays in your browser; save and restore a backup file |
 
@@ -177,6 +178,10 @@ Win chance uses the curve [Lichess publishes](https://lichess.org/page/accuracy)
 | Miss | The opponent slipped and you let them off |
 
 These are Xhess's own rules; numbers will not match other sites exactly.
+
+## Voice
+
+Speech uses the device's own voice through the browser's Web Speech API, so it is free and adds no downloads. To use recorded audio instead, run `node tools/voicelines.mjs`, record the sentences in `voice-lines.csv`, save them in `public/voice` under the listed file names and rebuild. A sentence without a recording still uses the device voice.
 
 ## Data and storage
 
