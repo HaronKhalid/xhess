@@ -5,3 +5,5 @@ dist
 /xhess/
 *.glb
 *.mp4
+
+voice-lines.csv

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { applyBackup, makeBackup, readBackup, wipeData } from '../lib/backup';
 import { download } from '../lib/download';
+import { speak, stopVoice } from '../lib/voice';
 import { NAME_MAX, profile } from '../lib/profile';
 import { PersonFace } from '../components/BotFace';
 import { go } from '../lib/route';
@@ -39,6 +40,7 @@ export function Preferences() {
           <fieldset className="choice"><legend>Piece set</legend><div className="swatches sets">{PIECE_SETS.map((p) => <label key={p.id}><input type="radio" name="pieces" checked={s.pieces === p.id} onChange={() => settings.set({ pieces: p.id })} /><span><i className="pcs"><em><Piece type="n" color="w" set={p.id} style={s.style} /></em><em><Piece type="k" color="b" set={p.id} style={s.style} /></em></i>{p.name}<small>{p.note[s.style === '2d' ? 0 : 1]}</small></span></label>)}</div></fieldset>
           <Seg k="speed" name="Piece movement" opts={[['off', 'Off'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']]} />
           <div className="setgroup">
+            <Toggle id="p-voice" name="Voice" note="Lessons, the coach and your welcome are read aloud" on={s.voice} set={(v) => { stopVoice(); settings.set({ voice: v }); if (v) speak(['Hello! I will read your lessons to you.']); }} />
             <Toggle id="p-sound" name="Sounds" note="Moves, checks and results" on={s.sound} set={(v) => { settings.set({ sound: v }); if (v) play('move'); }} />
             <Toggle id="p-coords" name="Coordinates" note="Letters and numbers along the edge" on={s.coords === 'inside'} set={(v) => settings.set({ coords: v ? 'inside' : 'off' })} />
             <Toggle id="p-dots" name="Show legal moves" note="Dots and capture rings" on={s.dots} set={(v) => settings.set({ dots: v })} />

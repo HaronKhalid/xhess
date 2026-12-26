@@ -13,4 +13,5 @@ const licences = (): Plugin => ({
 });
 
 // Relative base so the build works from any GitHub Pages sub-path.
-export default defineConfig({ base: './', plugins: [react(), licences()] })
+const recordings = readdirSync('public/voice').filter((f) => /\.(mp3|ogg|m4a)$/.test(f));
+export default defineConfig({ base: './', plugins: [react(), licences()], define: { __VOICE_FILES__: JSON.stringify(recordings) } })

@@ -9,6 +9,9 @@ import { BOTS } from '../lib/bots';
 import { findLesson, LESSONS } from '../lib/lessons';
 import { go, useParam } from '../lib/route';
 import { play } from '../lib/sound';
+import { VoiceButtons } from '../components/VoiceButtons';
+import { CHEERS, LESSON_DONE, NUDGES } from '../lib/speech';
+import { useSpoken } from '../lib/voice';
 import { stepFens, fenAfter } from '../lib/lessonRun';
 import { finishLesson } from '../lib/training';
 import type { Color } from '../lib/types';
@@ -35,9 +38,12 @@ function Teach({ l }: { l: (typeof LESSONS)[number] }) {
   const board = <div className={`shaker ${state}`}><Board fen={shown} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={state === 'ask' && !read ? side : null} onMove={onMove} lastMove={uci ?? carried} arrows={arrows} badge={uci && state !== 'ask' ? { square: uci.slice(2, 4), label: state === 'right' ? 'best' : 'mistake' } : null} /></div>;
   const words = end ? (after ? `Next up: ${after.name}.` : 'That was the last one. Well done.') : state === 'right' ? step.done : state === 'wrong' ? 'Not that one. Read the task again and have another go.' : step.text;
   const retry = () => { setState('ask'); setUci(undefined); };
+  const aloud = end ? [LESSON_DONE] : state === 'right' ? [CHEERS[i % CHEERS.length], step.done ?? ''].filter(Boolean) : state === 'wrong' ? [NUDGES[i % NUDGES.length]] : [step.text];
+  const tone = { pitch: l.course.coach < 3 ? 1.25 : 1, rate: 0.95 };
+  useSpoken(aloud, tone);
   if (phone) return (
     <Focus title={l.name} onBack={() => go('learn')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
-      top={<div className="rv-say coachline" aria-live="polite"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><section className={`bubble${end || state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`}><header>{!end && !solved && <i className={`turn-sq ${side}`} />}<h2>{end ? 'Lesson finished' : state === 'right' ? 'Correct' : state === 'wrong' ? 'Try again' : read ? l.name : `${side === 'w' ? 'White' : 'Black'} to move`}</h2></header><p>{words}</p></section></div>}
+      top={<div className="rv-say coachline" aria-live="polite"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><section className={`bubble${end || state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`}><header>{!end && !solved && <i className={`turn-sq ${side}`} />}<h2>{end ? 'Lesson finished' : state === 'right' ? 'Correct' : state === 'wrong' ? 'Try again' : read ? l.name : `${side === 'w' ? 'White' : 'Black'} to move`}</h2><VoiceButtons lines={aloud} tone={tone} /></header><p>{words}</p></section></div>}
       board={board}
       under={<div className="focus-score"><span className="track" role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={l.steps.length} aria-valuenow={i + (solved ? 1 : 0)}><i className="hot" style={{ width: `${((i + (solved ? 1 : 0)) / l.steps.length) * 100}%` }} /></span><small className="num">Step {i + 1} of {l.steps.length}</small></div>}
       tools={end ? <><Tool icon="learn" name="All lessons" onClick={() => go('learn')} />{l.course.theme && <Tool icon="target" name="Practise" onClick={() => go('solve', l.course.theme)} />}{after && <Tool icon="next" name="Next lesson" primary onClick={() => go('lesson', after.id)} />}</>
@@ -51,7 +57,7 @@ function Teach({ l }: { l: (typeof LESSONS)[number] }) {
       bottom={<div className="puzzle-top"><span className={`turn ${side}`}><i />You play {side === 'w' ? 'White' : 'Black'}</span><button className="iconbtn" aria-label="Flip board (F)" onClick={() => setFlip(!flip)}><Icon name="flip" /></button></div>}
       board={board}
       panel={<div className="stack puzzle-panel">
-        <div className="lesson-head"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><div><h2>{l.name}</h2><small>with {coach.name}</small></div></div>
+        <div className="lesson-head"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><div><h2>{l.name}</h2><small>with {coach.name}</small></div><VoiceButtons lines={aloud} tone={tone} /></div>
         <div className="track" role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={l.steps.length} aria-valuenow={i + (solved ? 1 : 0)}><i className="hot" style={{ width: `${((i + (solved ? 1 : 0)) / l.steps.length) * 100}%` }} /></div>
         <section className={`verdict ${end || state === 'right' ? 'solved' : state === 'wrong' ? 'wrong' : ''}`} aria-live="polite"><div>{end ? <><h2>Lesson finished</h2><p>{words}</p></> : <p className="teach">{words}</p>}</div></section>
         <div className="acts-col">

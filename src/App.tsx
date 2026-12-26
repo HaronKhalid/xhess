@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dialog } from './components/Dialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAnnouncements } from './lib/awards';
+import { Welcome } from './components/Welcome';
 import { Editor } from './screens/Editor';
 import { Explorer } from './screens/Explorer';
 import { Licences } from './screens/Licences';
@@ -62,6 +63,7 @@ export function App() {
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); const m = document.getElementById('main'); if (m) { m.tabIndex = -1; m.focus(); } }}>Skip to the board</a>
       <nav className="side" aria-label="Main"><a className="logo" href="#home" aria-label="Xhess home"><Logo /><span>Xhess</span></a>{NAV.map(item)}</nav>
       <ErrorBoundary key={route}><Screen /></ErrorBoundary>
+      {route === 'home' && <Welcome />}
       <div className="toast-zone" role="status">{fresh.length > 0 && <button className="toast" onClick={() => { dismiss(); go('progress'); }}><Icon name="trophy" size={28} /><span><b>{fresh.length === 1 ? fresh[0].name : `${fresh.length} achievements earned`}</b><small>{fresh.length === 1 ? fresh[0].note : 'Tap to see them'}</small></span></button>}</div>
       <nav className="foot" aria-label="Main">{FOOT.map((id) => { const n = NAV.find((x) => x.to === id)!; return item(n); })}<button aria-haspopup="dialog" aria-current={MORE.some((id) => isOn(NAV.find((x) => x.to === id) ?? { to: id, name: '', icon: '' })) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" size={24} /><span>More</span></button></nav>
       <Dialog open={more} onClose={() => setMore(false)} title="More" className="sheet"><ul className="moregrid">{MORE.map((id) => { const n = NAV.find((x) => x.to === id); return <li key={id}><button onClick={() => { setMore(false); go(id); }}><Icon name={MORE_ICON[id] ?? n!.icon} size={30} /><span>{MORE_NAME[id]}</span></button></li>; })}</ul></Dialog>

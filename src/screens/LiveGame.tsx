@@ -20,6 +20,8 @@ import { epd } from '../lib/review';
 import { go } from '../lib/route';
 import { winFor } from '../lib/score';
 import { play, soundFor } from '../lib/sound';
+import { speak, stopVoice } from '../lib/voice';
+import { VoiceButtons } from '../components/VoiceButtons';
 import { saveOpponent, shownName } from '../lib/profile';
 import { NameFields } from '../components/NameFields';
 import { countToday } from '../lib/training';
@@ -180,6 +182,10 @@ function Table({ g }: { g: Live }) {
     label ? onYours(label, line[mineAt].san, line[mineAt - 1].fen, before!, line[mineAt].fen, mineAt) : '',
     theirsAt > 0 && turn === g.you ? onMine(end.san, end.fen, theirsAt) : '',
   ].filter(Boolean);
+  // The coach reads each new remark once, without cutting off the one before.
+  const heard = useRef(new Set<string>());
+  useEffect(() => { const fresh = said.filter((t) => !heard.current.has(t)); fresh.forEach((t) => heard.current.add(t)); speak(fresh, {}, true); }, [said.join('\n')]);
+  useEffect(() => stopVoice, []);
   const badge = label && at === g.moves.length && (mineAt === at || line[at].uci.slice(2, 4) !== line[mineAt].uci.slice(2, 4)) ? { square: line[mineAt].uci.slice(2, 4), label } : null;
 
   const canUndo = !over && g.moves.length > (g.mode === 'pass' ? 0 : g.you === 'w' ? 0 : 1);
@@ -238,7 +244,7 @@ function Table({ g }: { g: Live }) {
     </Board>
   );
   const coachBubbles = g.coach && (
-    <div className="rv-say coachline" aria-live="polite"><BotFace bot={BOTS[3]} size={56} mood="glad" /><div className="bubbles">{said.length ? said.map((t) => <p key={t} className="bubble">{t}</p>) : <p className="bubble">Let me think about that.</p>}</div></div>
+    <div className="rv-say coachline" aria-live="polite"><BotFace bot={BOTS[3]} size={56} mood="glad" /><div className="bubbles">{said.length ? said.map((t) => <p key={t} className="bubble">{t}</p>) : <p className="bubble">Let me think about that.</p>}</div><VoiceButtons lines={said} /></div>
   );
   const resign = () => { setOptions(false); setConfirm('resign'); };
   const nameFields = g.mode === 'pass' && <NameFields names={g.names ?? { w: '', b: '' }} onChange={(names) => setGame({ names })} onDone={saveOpponent} />;

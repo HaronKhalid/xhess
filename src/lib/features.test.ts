@@ -4,6 +4,7 @@ const { achievements, longestStreak } = await import('./achievements');
 const { choices, myMoves } = await import('./explorer');
 const { completeFen, fenProblem, possibleCastling, toCells, toPlacement } = await import('./fen');
 const { withOpponent } = await import('./profile');
+const { fixedLines, lineId, spoken } = await import('./speech');
 const { gameToPgn, parsePgn, movesOf, splitGames } = await import('./pgn');
 const { START_FEN } = await import('./tree');
 import type { GameRecord } from './types';
@@ -55,6 +56,18 @@ describe('local opponents', () => {
     list = withOpponent(withOpponent(list, 'Ben'), 'sara khan');
     expect(list).toEqual(['sara khan', 'Ben']);
     for (const n of ['', 'White', 'black', 'You', 'me']) expect(withOpponent(list, n, 'Me')).toBe(list);
+  });
+});
+
+describe('voice', () => {
+  it('says notation the way people do', () => {
+    expect(spoken('Nf3 is best. O-O, then Qxd5+ and exd5.')).toBe('knight f3 is best. castles short, then queen takes d5, check and e takes d5.');
+    expect(spoken('e8=Q wins, Rae1 too. “En passant”')).toBe('e8 becomes a queen wins, rook a e1 too. En passant');
+  });
+  it('gives every recordable sentence its own file name', () => {
+    const lines = fixedLines();
+    expect(lines.length).toBeGreaterThan(80);
+    expect(new Set(lines.map(lineId)).size).toBe(lines.length);
   });
 });
 

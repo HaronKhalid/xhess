@@ -36,6 +36,8 @@ const P: Record<string, ReactNode> = {
   swords: <path d="M5 4l10.500 10.500M19 4 8.500 14.500M13.500 17l3.500-3.500M7 13.500l3.500 3.500M16.500 15.500 20 19M7.500 15.500 4 19" />,
   coach: <><circle cx="9" cy="8" r="3" /><path d="M3.500 19c.4-3.300 2.500-5 5.500-5s5.100 1.700 5.500 5M14 4.500h6.500v5H17l-2 2v-2h-1" /></>,
   down: <path d="m6 9.500 6 6 6-6" />,
+  speaker: <path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />,
+  mute: <path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9.500l5 5M20.500 9.500l-5 5" />,
 };
 export type IconName = keyof typeof P;
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {

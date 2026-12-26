@@ -12,10 +12,12 @@ export interface Settings {
   theme: 'dark' | 'light' | 'device'; board: BoardTheme; pieces: PieceSet; style: PieceStyle;
   sound: boolean; speed: 'off' | 'fast' | 'normal' | 'slow'; coords: 'inside' | 'off'; dots: boolean;
   engineOn: boolean; depth: number; arrows: boolean;
+  /** Lessons, the coach and the welcome are read aloud. */
+  voice: boolean;
 }
 export const settings = createStore<Settings>('xhess.settings', {
   theme: 'dark', board: 'sage', pieces: 'tournament', style: '2d', sound: true, speed: 'normal', coords: 'inside', dots: true,
-  engineOn: true, depth: 18, arrows: true,
+  engineOn: true, depth: 18, arrows: true, voice: true,
 });
 export const BOARDS: { id: BoardTheme; name: string }[] = [
   { id: 'walnut', name: 'Walnut' }, { id: 'rosewood', name: 'Rosewood' }, { id: 'stone', name: 'Stone' }, { id: 'club', name: 'Club blue' }, { id: 'sage', name: 'Sage' },

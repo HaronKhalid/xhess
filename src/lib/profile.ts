@@ -2,7 +2,7 @@ import { createStore } from './store';
 
 export const NAME_MAX = 20;
 /** Your name, and the people you play on this device. */
-export const profile = createStore<{ name: string; opponents: string[] }>('xhess.profile', { name: '', opponents: [] }, (p) => p.opponents.every((o) => typeof o === 'string'));
+export const profile = createStore<{ name: string; opponents: string[]; welcomed: boolean }>('xhess.profile', { name: '', opponents: [], welcomed: false }, (p) => p.opponents.every((o) => typeof o === 'string'));
 
 /** Games store the person using the app as "You". This is how it is written on screen. */
 export const shownName = (name: string) => (name === 'You' && profile.get().name.trim()) || name;
