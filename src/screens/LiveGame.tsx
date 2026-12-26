@@ -20,6 +20,9 @@ import { epd } from '../lib/review';
 import { go } from '../lib/route';
 import { winFor } from '../lib/score';
 import { play, soundFor } from '../lib/sound';
+import { saveOpponent, shownName } from '../lib/profile';
+import { NameFields } from '../components/NameFields';
+import { countToday } from '../lib/training';
 import { live, reviewing, startGame, useOpenings, type LiveGame as Live } from '../lib/state';
 import { mainline, splitUci, treeFromMoves } from '../lib/tree';
 import type { Color, Label, Result } from '../lib/types';
@@ -28,7 +31,9 @@ export const tcName = (tc: string) => (tc === 'none' ? 'No clock' : tc);
 const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', agreement: 'by agreement' };
 export const reasonText = (r: string) => REASON[r] ?? 'by ' + r;
 
-export const opponentName = (g: Live) => (g.coach ? 'Coach' : g.mode === 'bot' ? BOTS[g.level - 1].name : 'Black');
+/** The name of one side in pass and play. */
+export const sideName = (g: Live, c: Color) => g.names?.[c].trim() || (c === 'w' ? 'White' : 'Black');
+export const opponentName = (g: Live) => (g.coach ? 'Coach' : g.mode === 'bot' ? BOTS[g.level - 1].name : sideName(g, 'b'));
 
 export function LiveGame() {
   const { game } = live.use();
@@ -89,10 +94,11 @@ function Table({ g }: { g: Live }) {
     live.set({ game: { ...g, moves, clock, result, reason, spent: 0 } });
     const other = opponentName(g);
     if (moves.length > 1) saveGame({
-      id: g.id, date: Date.now(), white: g.mode === 'pass' ? 'White' : g.you === 'w' ? 'You' : other, black: g.mode === 'pass' ? 'Black' : g.you === 'b' ? 'You' : other,
-      you: g.mode === 'pass' ? undefined : g.you, botLevel: g.mode === 'bot' ? g.level : undefined, timeControl: g.tc, result, reason, moves, startFen: g.startFen,
+      id: g.id, date: Date.now(), white: g.mode === 'pass' ? sideName(g, 'w') : g.you === 'w' ? 'You' : other, black: g.mode === 'pass' ? sideName(g, 'b') : g.you === 'b' ? 'You' : other,
+      you: g.mode === 'pass' ? undefined : g.you, botLevel: g.mode === 'bot' && !g.startFen ? g.level : undefined, timeControl: g.tc, result, reason, moves, startFen: g.startFen,
       clocks: clock.length ? moves.map((_, i) => Math.round(clock[i + 1][i % 2 ? 'b' : 'w'] / 100) / 10) : undefined, source: 'played',
     });
+    if (moves.length > 1) countToday();
     const won = result === '1/2-1/2' ? null : (result === '1-0') === (g.you === 'w');
     if (bot) setChat((c) => [...c, { who: 'bot', text: won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win }]);
     play(won === null ? 'draw' : won || g.mode === 'pass' ? 'win' : 'loss');
@@ -206,16 +212,16 @@ function Table({ g }: { g: Live }) {
   const opening = useMemo(() => { if (!openings) return; for (let i = Math.min(at, 36); i > 0; i--) { const h = openings[epd(line[i].fen)]; if (h) return h; } }, [openings, line, at]);
   const bar = (c: Color) => {
     const mine = g.mode !== 'pass' && c === g.you;
-    const name = g.mode === 'pass' ? (c === 'w' ? 'White' : 'Black') : mine ? 'You' : opponentName(g);
+    const name = g.mode === 'pass' ? sideName(g, c) : mine ? shownName('You') : opponentName(g);
     return (
       <PlayerBar key={c} name={name} color={c} fen={node.fen} active={!over && turn === c}
-        face={g.mode === 'pass' ? <PersonFace initial={c === 'w' ? 'W' : 'B'} tone={c} /> : mine ? <PersonFace initial="Y" /> : <BotFace bot={g.coach ? BOTS[3] : bot!} mood={mood} />}
+        face={g.mode === 'pass' ? <PersonFace initial={name[0]} tone={c} /> : mine ? <PersonFace initial={name[0]} tone="you" /> : <BotFace bot={g.coach ? BOTS[3] : bot!} mood={mood} />}
         note={!mine && engineSide && c === turn ? <span className="thinking"><i /><i /><i />thinking</span> : !mine && bot && !g.coach ? bot.title : undefined}
         clock={timed ? <Clock ms={left(c)} active={!over && turn === c && g.moves.length > 0} low={isLow(c)} label={`${name} clock`} /> : undefined} />
     );
   };
   const review = () => { reviewing.set({ id: g.id, ply: 0 }); go('review'); };
-  const rematch = () => { startGame({ mode: g.mode, coach: g.coach, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc }); };
+  const rematch = () => { startGame({ mode: g.mode, coach: g.coach, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc, names: g.names && { w: g.names.b, b: g.names.w } }); };
 
   const moves = (
     <div className="stack fill">
@@ -235,9 +241,11 @@ function Table({ g }: { g: Live }) {
     <div className="rv-say coachline" aria-live="polite"><BotFace bot={BOTS[3]} size={56} mood="glad" /><div className="bubbles">{said.length ? said.map((t) => <p key={t} className="bubble">{t}</p>) : <p className="bubble">Let me think about that.</p>}</div></div>
   );
   const resign = () => { setOptions(false); setConfirm('resign'); };
+  const nameFields = g.mode === 'pass' && <NameFields names={g.names ?? { w: '', b: '' }} onChange={(names) => setGame({ names })} onDone={saveOpponent} />;
   const talk = (
     <div className="stack fill">
       {bot && <div className="bot-card"><BotFace bot={bot} size={56} mood={mood} /><div><b>{bot.name}, {bot.title.toLowerCase()} level</b><p>{bot.bio}</p></div></div>}
+      {nameFields}
       <div className="talk" aria-live="polite">{chat.slice(-6).map((c, i) => <p key={i} className={c.who}>{c.text}</p>)}{g.mode === 'pass' && <p className="bot">Two players, one screen. Pass the device after each move.</p>}</div>
       <dl className="facts"><div><dt>Time control</dt><dd className="num">{tcName(g.tc)}</dd></div><div><dt>Moves played</dt><dd className="num">{Math.ceil(g.moves.length / 2)}</dd></div>{g.mode === 'pass' && <div><dt>Turn board each move</dt><dd><button role="switch" aria-checked={passFlip} aria-label="Turn board each move" className="switch" onClick={() => setPassFlip(!passFlip)}><i /></button></dd></div>}</dl>
     </div>
@@ -286,15 +294,16 @@ function Table({ g }: { g: Live }) {
           {g.mode === 'pass' && <button className="btn" aria-pressed={passFlip} onClick={() => setPassFlip(!passFlip)}><Icon name="swap" />Turn board each move: {passFlip ? 'on' : 'off'}</button>}
           <button className="btn" onClick={() => go('play')}><Icon name="play" />New game</button>
         </div>
+        {!over && nameFields}
         {chat.length > 0 && !g.coach && <div className="talk">{chat.slice(-3).map((c, i) => <p key={i} className={c.who}>{c.text}</p>)}</div>}
       </Dialog>
       <Dialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm === 'resign' ? 'Resign this game?' : g.mode === 'pass' ? 'Call it a draw?' : 'Offer a draw?'}>
-        <p>{confirm === 'resign' ? `${g.mode === 'pass' ? (turn === 'w' ? 'Black' : 'White') : opponentName(g)} wins, and you can review the game straight away.` : g.mode === 'pass' ? 'Both players agree to share the point.' : `${opponentName(g)} will think about the position before answering.`}</p>
+        <p>{confirm === 'resign' ? `${g.mode === 'pass' ? sideName(g, turn === 'w' ? 'b' : 'w') : opponentName(g)} wins, and you can review the game straight away.` : g.mode === 'pass' ? 'Both players agree to share the point.' : `${opponentName(g)} will think about the position before answering.`}</p>
         <div className="dialog-acts"><button className="btn" onClick={() => setConfirm(null)}>Keep playing</button>
           {confirm === 'resign' ? <button className="btn danger" onClick={() => { setConfirm(null); const loser = g.mode === 'pass' ? turn : g.you; finish(loser === 'w' ? '0-1' : '1-0', 'resignation'); }}>Resign</button> : <button className="btn primary" onClick={offerDraw}>{g.mode === 'pass' ? 'Agree a draw' : 'Offer draw'}</button>}</div>
       </Dialog>
       <Dialog open={over && showEnd} onClose={() => setShowEnd(false)} className={`ending ${g.mode === 'pass' || won ? 'win' : won === null ? 'draw' : 'loss'}`}
-        title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${g.result === '1-0' ? 'White' : 'Black'} wins` : won ? 'You won' : `${opponentName(g)} won`}>
+        title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${sideName(g, g.result === '1-0' ? 'w' : 'b')} wins` : won ? 'You won' : `${opponentName(g)} won`}>
         <div className="ending-art">{bot ? <BotFace bot={g.coach ? BOTS[3] : bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
         <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {Math.ceil(g.moves.length / 2)} moves</p>
         {bot && <p className="quote">“{g.coach ? (won ? 'Well played. Let’s look at what you did right.' : 'Good game. Let’s review it and find one thing to improve.') : won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}

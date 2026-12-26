@@ -58,7 +58,7 @@ export function PlaySetup() {
               </div>
             ))}
           </fieldset>
-          <div className="two"><button className="btn" onClick={() => { startGame({ mode: 'pass', level: 1, you: 'w', tc: s.tc }); go('game'); }}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
+          <div className="two"><button className="btn" onClick={() => go('friend')}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
         </div>
         <div className="setup-side">
           <SidePicker side={s.side} onSide={(side) => last.set({ side })} />

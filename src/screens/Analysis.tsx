@@ -11,19 +11,25 @@ import { MoveList } from '../components/MoveList';
 import { PlayerBar } from '../components/PlayerBar';
 import { SwipeTabs } from '../components/SwipeTabs';
 import { engine } from '../lib/engine';
+import { download } from '../lib/download';
+import { shownName } from '../lib/profile';
+import { completeFen, fenProblem } from '../lib/fen';
+import { saveGame } from '../lib/db';
 import { parsePgn, toPgn } from '../lib/pgn';
 import { epd } from '../lib/review';
 import { play, soundFor } from '../lib/sound';
-import { analysis, settings, useOpenings } from '../lib/state';
-import { addMove, isValidFen, lineThrough, mainline, newTree, pathTo, prune } from '../lib/tree';
+import { analysis, reviewing, settings, useOpenings } from '../lib/state';
+import { addMove, lineThrough, mainline, newTree, pathTo, prune, START_FEN } from '../lib/tree';
 import type { EngineLine, GameRecord, Label, Score } from '../lib/types';
 import { treeFromMoves } from '../lib/tree';
 import { go } from '../lib/route';
+import { editor } from './Editor';
+import { explorer } from './Explorer';
 
 export function openInAnalysis(g: Pick<GameRecord, 'white' | 'black' | 'moves' | 'startFen' | 'result' | 'you'>, ply = 0, labels: Label[] = []) {
   const tree = treeFromMoves(g.moves, g.startFen), line = mainline(tree);
   const map: Record<string, Label> = {}; labels.forEach((l, i) => { if (line[i + 1]) map[line[i + 1].id] = l; });
-  analysis.set({ tree, current: line[Math.min(ply, line.length - 1)].id, flipped: g.you === 'b', title: `${g.white} – ${g.black}`, labels: map, headers: { White: g.white, Black: g.black }, result: g.result });
+  analysis.set({ tree, current: line[Math.min(ply, line.length - 1)].id, flipped: g.you === 'b', title: `${shownName(g.white)} – ${shownName(g.black)}`, labels: map, headers: { White: shownName(g.white), Black: shownName(g.black) }, result: g.result });
   go('analysis');
 }
 const seen = new Map<string, { lines: EngineLine[]; depth: number }>();
@@ -71,7 +77,19 @@ export function Analysis() {
     analysis.set({ tree, current: id });
   };
   const opening = useMemo(() => { if (!openings) return; const p = pathTo(a.tree, node.id); for (let k = Math.min(p.length - 1, 36); k > 0; k--) { const h = openings[epd(p[k].fen)]; if (h) return h; } }, [openings, a.tree, node.id]);
-  const bar = (c: 'w' | 'b') => { const name = a.headers[c === 'w' ? 'White' : 'Black'] || (c === 'w' ? 'White' : 'Black'); return <PlayerBar name={name} color={c} fen={node.fen} active={node.fen.split(' ')[1] === c} face={<PersonFace initial={name[0]} tone={name === 'You' ? 'you' : c} />} />; };
+  /** Saves the main line as a game and opens the move-by-move report on it. */
+  const report = () => {
+    const main = mainline(a.tree), start = main[0].fen, id = 'a' + Date.now().toString(36);
+    saveGame({ id, date: Date.now(), white: a.headers.White || 'White', black: a.headers.Black || 'Black', timeControl: 'none', result: a.result, reason: 'agreement', moves: main.slice(1).map((n) => n.uci), startFen: start === START_FEN ? undefined : start, source: 'imported' });
+    reviewing.set({ id, ply: 0 }); go('review');
+  };
+  const setUp = () => { editor.set({ fen: node.fen }); go('editor'); };
+  const openExplorer = () => {
+    const path = pathTo(a.tree, node.id);
+    explorer.set({ moves: path[0].fen === START_FEN ? path.slice(1).map((n) => n.uci) : [], flipped: a.flipped });
+    go('explorer');
+  };
+  const bar = (c: 'w' | 'b') => { const name = a.headers[c === 'w' ? 'White' : 'Black'] || (c === 'w' ? 'White' : 'Black'); return <PlayerBar name={name} color={c} fen={node.fen} active={node.fen.split(' ')[1] === c} face={<PersonFace initial={name[0]} tone={name === shownName('You') ? 'you' : c} />} />; };
 
   return (
     <GameLayout title="Analysis board" top={phone ? <div className="puzzle-top"><button className="iconbtn" aria-label="Back" onClick={() => go('home')}><Icon name="prev" /></button><b>Analyse</b><span /></div> : bar(orient === 'w' ? 'b' : 'w')} bottom={phone ? null : bar(orient)}
@@ -82,6 +100,7 @@ export function Analysis() {
           <SwipeTabs label="Analysis panel" tabs={[
             { id: 'lines', name: 'Lines', body: (
               <div className="stack fill">
+                <div className="an-tools"><button className="btn small" disabled={mainline(a.tree).length < 3} onClick={report}><Icon name="insights" />Full report</button><button className="btn small" onClick={openExplorer}><Icon name="learn" />Openings</button><button className="btn small" onClick={setUp}><Icon name="swap" />Set up</button></div>
                 <EngineLines fen={node.fen} lines={lines} count={3} depth={found.fen === node.fen ? found.depth : 0} target={s.depth} on={s.engineOn} status={status} over={over} onToggle={() => settings.set({ engineOn: !s.engineOn })} onPlay={playLine} onRetry={() => setAttempt((n) => n + 1)} />
                 <div className="opening-name">{opening ? <><span className="eco num">{opening[0]}</span>{opening[1]}</> : a.title}</div>
                 <MoveList tree={a.tree} current={node.id} onSelect={to} labels={a.labels} result={a.result} empty="Move a piece to start, or bring in a game from Import." />
@@ -119,9 +138,9 @@ function ImportPane() {
   const load = (raw: string) => {
     const t = raw.trim(); setOk(''); setError('');
     if (!t) { setError('Paste a PGN or a FEN first.'); return; }
-    if (/^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+\s+[wb]/i.test(t)) {
-      const fen = t.split(/\s+/).length < 6 ? t.split(/\s+/).concat(['-', '-', '0', '1'].slice(t.split(/\s+/).length - 2)).join(' ') : t;
-      if (!isValidFen(fen)) { setError('That FEN isn’t a legal position. Check that each side has one king.'); return; }
+    if (/^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+(\s|$)/i.test(t)) {
+      const fen = completeFen(t), problem = fenProblem(fen);
+      if (problem) { setError(problem); return; }
       analysis.set({ tree: newTree(fen), current: 'n0', labels: {}, headers: {}, title: 'Imported position', result: '*' }); setOk('Position loaded.'); return;
     }
     try {
@@ -138,6 +157,7 @@ function ImportPane() {
       <div className="two"><button className="btn primary" onClick={() => load(text)}>Load</button><label className="btn filebtn">Open a file<input id="pgn-file" type="file" accept=".pgn,.txt,.fen" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const t = await f.text(); setText(t.slice(0, 20000)); load(t); } e.target.value = ''; }} /></label></div>
       <hr />
       <div className="two"><button className="btn" onClick={() => copy(toPgn(a.tree, a.headers, a.result), 'pgn')}><Icon name={copied === 'pgn' ? 'check' : 'copy'} />{copied === 'pgn' ? 'Copied' : 'Copy PGN'}</button><button className="btn" onClick={() => copy(node.fen, 'fen')}><Icon name={copied === 'fen' ? 'check' : 'copy'} />{copied === 'fen' ? 'Copied' : 'Copy FEN'}</button></div>
+      <button className="btn" onClick={() => download('xhess-analysis.pgn', toPgn(a.tree, a.headers, a.result), 'application/x-chess-pgn')}><Icon name="import" />Download PGN</button>
       <p className="fen num" aria-label="Current FEN">{node.fen}</p>
       {copied === 'failed' && <p className="field-error" role="alert">Copying was blocked. Select the FEN above and copy it by hand.</p>}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BotFace } from '../components/BotFace';
 import { formatClock } from '../components/Clock';
+import { Focus, Tool, usePhone } from '../components/Focus';
 import { GameLayout } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
 import { PuzzleBoard, solverSide } from '../components/PuzzleBoard';
@@ -49,6 +50,7 @@ function Run({ mode, level, again, leave }: { mode: RunMode; level?: number; aga
   const [p, setP] = useState<Puzzle>(), [log, setLog] = useState<{ p: Puzzle; ok: boolean }[]>([]), [over, setOver] = useState(false), [elapsed, setElapsed] = useState(0);
   const [bots] = useState(() => (level ? botRace(level) : [])), [before] = useState(() => bestOf(training.get().runs, mode));
   const began = useRef(0), used = useRef(new Set<string>());
+  const phone = usePhone();
   const score = log.filter((x) => x.ok).length, strikes = log.length - score;
   const next = (n: number) => { const q = pickPuzzle(data!, targetRating(n), used.current); if (q) { used.current.add(q.id); setP(q); } else setOver(true); };
   useEffect(() => { if (data && !p) { began.current = performance.now(); next(0); } }, [data]);
@@ -78,13 +80,21 @@ function Run({ mode, level, again, leave }: { mode: RunMode; level?: number; aga
     );
   }
   const left = Math.max(0, limit - elapsed), side = solverSide(p), Marks = ({ n }: { n: number }) => <span className="strikes" role="img" aria-label={`${n} of ${STRIKES} misses`}>{Array.from({ length: STRIKES }, (_, i) => <i key={i} className={i < n ? 'on' : ''}><Icon name="close" size={14} /></i>)}</span>;
+  const clock = <span className={`num racetime${limit && left < 15000 ? ' low' : ''}`}>{limit ? formatClock(left) : formatClock(elapsed)}</span>;
+  const turnTag = <span className={`turn ${side}`}><i />{side === 'w' ? 'White' : 'Black'} to move</span>;
+  const scores = <div className="race-score" aria-live="polite"><div className="mine"><span>You</span><b className="num">{score}</b><Marks n={strikes} /></div>{bot && <div><span className="vs"><BotFace bot={bot} size={28} />{bot.name}</span><b className="num">{theirs.score}</b><Marks n={theirs.strikes} /></div>}</div>;
+  if (phone) return (
+    <Focus title={bot ? 'Puzzle battle' : 'Puzzle rush'} onBack={leave} top={scores} above={<div className="puzzle-top">{turnTag}{clock}</div>}
+      board={<PuzzleBoard key={p.id} p={p} onResult={result} />} under={<div className="focus-score"><span className="num dim">Puzzle rated {p.rating}</span></div>}
+      tools={<Tool icon="flag" name="End run" onClick={() => setOver(true)} />} />
+  );
   return (
     <GameLayout title={bot ? 'Puzzle battle' : 'Puzzle rush'}
-      top={<div className="puzzle-top"><span className={`turn ${side}`}><i />{side === 'w' ? 'White' : 'Black'} to move</span><span className={`num racetime${limit && left < 15000 ? ' low' : ''}`}>{limit ? formatClock(left) : formatClock(elapsed)}</span></div>}
+      top={<div className="puzzle-top">{turnTag}{clock}</div>}
       bottom={<div className="puzzle-top"><span className="num dim">Puzzle rated {p.rating}</span><Marks n={strikes} /></div>}
       board={<PuzzleBoard key={p.id} p={p} onResult={result} />}
       panel={<div className="stack puzzle-panel">
-        <div className="race-score" aria-live="polite"><div className="mine"><span>You</span><b className="num">{score}</b><Marks n={strikes} /></div>{bot && <div><span className="vs"><BotFace bot={bot} size={28} />{bot.name}</span><b className="num">{theirs.score}</b><Marks n={theirs.strikes} /></div>}</div>
+        {scores}
         {log.length > 0 && <ol className="runlog">{log.slice(-12).map((x, i) => <li key={i}><span className={x.ok ? 'ok' : 'no'}><Icon name={x.ok ? 'check' : 'close'} size={16} /><span className="num">{x.p.rating}</span></span></li>)}</ol>}
         <button className="btn" onClick={() => setOver(true)}><Icon name="flag" />End run</button>
       </div>} />

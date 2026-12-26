@@ -3,7 +3,9 @@ import { Dialog } from '../components/Dialog';
 import { GameRow, outcomeFor, reviewOf } from '../components/GameRow';
 import { Icon } from '../components/Icon';
 import { Empty, LoadError } from '../components/States';
-import { movesOf, parsePgn } from '../lib/pgn';
+import { download } from '../lib/download';
+import { gameToPgn, movesOf, parsePgn, splitGames } from '../lib/pgn';
+import { shownName } from '../lib/profile';
 import { go } from '../lib/route';
 import { saveGame, useLibrary } from '../lib/db';
 import { reviewing, useGames, useOpenings } from '../lib/state';
@@ -24,7 +26,7 @@ export function Library() {
   }, [games, q, f, sort, book]);
   return (
     <main className="page library" id="main">
-      <header className="page-head"><h1>Games library</h1><button className="btn primary" onClick={() => setOpen(true)}><Icon name="import" />Import games</button></header>
+      <header className="page-head"><h1>Games library</h1><div className="row-acts"><button className="btn" disabled={!shown.length} onClick={() => download('xhess-games.pgn', shown.map((g) => gameToPgn({ ...g, white: shownName(g.white), black: shownName(g.black) })).join('\n'), 'application/x-chess-pgn')}><Icon name="copy" />Export PGN ({shown.length})</button><button className="btn primary" onClick={() => setOpen(true)}><Icon name="import" />Import games</button></div></header>
       {unsaved && <p className="field-error" role="alert">Your browser isn’t letting Xhess save games. New games will be lost when you close this page.</p>}
       <div className="filters">
         <label className="searchbox" htmlFor="lib-search"><Icon name="search" /><span className="sr">Search games</span><input id="lib-search" type="search" placeholder="Opponent or opening" value={q} onChange={(e) => setQ(e.target.value)} /></label>
@@ -43,7 +45,7 @@ export function Library() {
 function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [text, setText] = useState(''), [err, setErr] = useState(''), [me, setMe] = useState<'w' | 'b' | ''>('');
   const add = (raw: string) => {
-    const parts = raw.trim().split(/\n\s*\n(?=\s*\[Event )/).filter((s) => s.trim());
+    const parts = splitGames(raw);
     if (!parts.length) { setErr('Paste a PGN or open a file first.'); return; }
     let n = 0, first = '';
     for (const p of parts.slice(0, 200)) {
@@ -64,7 +66,7 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <label className="field" htmlFor="lib-pgn"><span>Paste one or more PGN games</span><textarea id="lib-pgn" rows={7} value={text} spellCheck={false} aria-invalid={!!err} aria-describedby="lib-err" placeholder={'[White "You"]\n[Black "Moss"]\n\n1. e4 e5 2. Nf3 Nc6'} onChange={(e) => { setText(e.target.value); setErr(''); }} /></label>
       <p id="lib-err" className="field-error" role="alert">{err}</p>
       <fieldset className="choice"><legend>Did you play in it?</legend><div className="seg">{([['', 'No'], ['w', 'As White'], ['b', 'As Black']] as const).map(([v, n]) => <label key={v}><input type="radio" name="imp-me" checked={me === v} onChange={() => setMe(v)} /><span>{n}</span></label>)}</div></fieldset>
-      <div className="dialog-acts"><label className="btn filebtn">Open a file<input id="lib-file" type="file" accept=".pgn,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const t = await f.text(); setText(t.slice(0, 20000)); add(t); } e.target.value = ''; }} /></label><button className="btn primary" onClick={() => add(text)}>Import</button></div>
+      <div className="dialog-acts"><label className="btn filebtn">Open a file<input id="lib-file" type="file" accept=".pgn,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const t = await f.text(); setText(t.slice(0, 20000)); add(t.slice(0, 2_000_000)); } e.target.value = ''; }} /></label><button className="btn primary" onClick={() => add(text)}>Import</button></div>
     </Dialog>
   );
 }

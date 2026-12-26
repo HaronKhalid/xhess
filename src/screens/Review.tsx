@@ -24,6 +24,9 @@ import { reviewing, useGames, useOpenings } from '../lib/state';
 import { addMove, mainline, splitUci, treeFromMoves } from '../lib/tree';
 import type { Color, GameRecord, GameReview, Label } from '../lib/types';
 import { openInAnalysis } from './Analysis';
+import { download } from '../lib/download';
+import { gameToPgn } from '../lib/pgn';
+import { shownName } from '../lib/profile';
 import { LoadError, Loading } from '../components/States';
 
 export function Review() {
@@ -139,8 +142,8 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
   const threat: Arrow[] = wrong && e?.pv[0] ? [{ from: e.pv[0].slice(0, 2), to: e.pv[0].slice(2, 4), kind: 'bad' }] : [];
   const arrows: Arrow[] = view === 'summary' || seen ? [] : retry ? (retry.state === 'shown' ? bestArrow : []) : peek === 'best' ? bestArrow : wrong ? [...bestArrow, ...threat] : [];
   const orient: Color = flipped ? 'b' : 'w';
-  const face = (c: Color, size: number) => <Face name={c === 'w' ? g.white : g.black} level={g.you && c !== g.you ? g.botLevel : undefined} color={c} size={size} />;
-  const bar = (c: Color) => <PlayerBar name={c === 'w' ? g.white : g.black} color={c} fen={shownFen} face={face(c, 40)} clock={<span className="acc num" aria-label={`Accuracy ${pctText(review.accuracy[c])}`}>{pctText(review.accuracy[c])}</span>} />;
+  const face = (c: Color, size: number) => <Face name={c === 'w' ? g.white : g.black} label={shownName(c === 'w' ? g.white : g.black)} level={g.you && c !== g.you ? g.botLevel : undefined} color={c} size={size} />;
+  const bar = (c: Color) => <PlayerBar name={shownName(c === 'w' ? g.white : g.black)} color={c} fen={shownFen} face={face(c, 40)} clock={<span className="acc num" aria-label={`Accuracy ${pctText(review.accuracy[c])}`}>{pctText(review.accuracy[c])}</span>} />;
   const count = (l: Label, c: Color) => review.moves.filter((x) => x.label === l && x.color === c).length;
   const coachFace = <BotFace bot={BOTS[3]} size={64} mood="glad" />;
 
@@ -149,7 +152,7 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
       <div className="rv-say">{coachFace}<p className="bubble">{verdict(review, g.you, g.result)}</p></div>
       <WinGraph review={review} ply={ply} height={84} onPick={to} />
       <div className="rv-players">
-        <span />{(['w', 'b'] as Color[]).map((c) => <div key={c}>{face(c, 52)}<b>{c === 'w' ? g.white : g.black}</b></div>)}
+        <span />{(['w', 'b'] as Color[]).map((c) => <div key={c}>{face(c, 52)}<b>{shownName(c === 'w' ? g.white : g.black)}</b></div>)}
         <span className="rv-k">Accuracy</span>{(['w', 'b'] as Color[]).map((c) => <b key={c} className={`rv-acc num ${c}`}>{pctText(review.accuracy[c])}</b>)}
       </div>
       <p className="opening-line">{review.opening ? <><span className="eco num">{review.opening.eco}</span><b>{review.opening.name}</b></> : 'No named opening'}</p>
@@ -161,6 +164,7 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
         <tbody>{PHASES.map((p) => <tr key={p}><th scope="row">{p[0].toUpperCase() + p.slice(1)}</th>{(['w', 'b'] as Color[]).map((c) => { const v = review.phases[c][p]; return <td key={c} colSpan={c === 'w' ? 2 : 1}>{v === null ? <span className="dim">–</span> : <span className="rv-phase"><LabelBadge label={phaseLabel(v)} size={24} /><small className="num">{Math.round(v)}</small></span>}</td>; })}</tr>)}</tbody>
       </table>
       <div className="row-acts rv-extra"><button className="btn" onClick={() => openInAnalysis(g, ply, review.moves.map((x) => x.label))}><Icon name="analyse" />Analyse</button>
+        <button className="btn" onClick={() => download('xhess-game.pgn', gameToPgn({ ...g, white: shownName(g.white), black: shownName(g.black) }), 'application/x-chess-pgn')}><Icon name="copy" />PGN</button>
         {mine.some((x) => x.id === g.id) && g.source !== 'classic' && <button className="textbtn" onClick={() => setAsk(true)}>Delete this game</button>}</div>
     </div>
   );
@@ -179,7 +183,7 @@ function Reviewed({ g, book }: { g: GameRecord; book: Record<string, [string, st
 
   return (<>
     <main className={`game with-bar review at-${view}`} id="main">
-      <h1 className="sr">{`Review of ${g.white} against ${g.black}`}</h1>
+      <h1 className="sr">{`Review of ${shownName(g.white)} against ${shownName(g.black)}`}</h1>
       <header className="rv-head">
         <button className="iconbtn" aria-label={view === 'moves' ? 'Back to summary' : 'Back to library'} onClick={() => (view === 'moves' ? setView('summary') : go('library'))}><Icon name="prev" /></button>
         <b>Game review</b>

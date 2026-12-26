@@ -77,5 +77,3 @@ export function prune(tree: GameTree, id: string): GameTree {
   nodes[p.id] = { ...p, children: p.children.filter((c) => c !== id) };
   return { ...tree, nodes };
 }
-
-export const isValidFen = (fen: string) => { try { new Chess(fen); return true; } catch { return false; } };

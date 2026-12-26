@@ -55,6 +55,7 @@ export function Home() {
       </section>
       <button className="daily-card" onClick={() => go('daily')}><Icon name="target" size={28} /><span><b>Daily puzzle</b><small>{solvedToday ? 'Solved today' : 'A new one every day'}</small></span><em className="num"><Icon name="flame" size={18} />{dailyStreak()}</em></button>
       <StatTiles />
+      <button className="daily-card" onClick={() => go('progress')}><Icon name="trophy" size={28} /><span><b>Your progress</b><small>Activity, ratings and achievements</small></span><Icon name="next" size={18} /></button>
       <LearnBar />
       <Recommended />
       <section className="recent" aria-labelledby="recent-h">

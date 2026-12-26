@@ -3,6 +3,8 @@ import { BOTS } from '../lib/bots';
 import { LESSONS } from '../lib/lessons';
 import { go, type Route } from '../lib/route';
 import { THEMES } from '../lib/themes';
+import { daily } from '../lib/daily';
+import { reviewing } from '../lib/state';
 import { bestOf, DAY_GOAL, dayKey, dayStreak, training, usePlan } from '../lib/training';
 import { BotFace } from './BotFace';
 import { Icon } from './Icon';
@@ -33,11 +35,13 @@ export function LearnBar() {
 
 export function Recommended() {
   const { t, p, mistake, lesson, drill, weak, unreviewed } = usePlan();
-  const theme = mistake?.theme ?? weak, rush = bestOf(t.runs, '3');
+  const theme = mistake?.theme ?? weak, rush = bestOf(t.runs, '3'), today = !!daily.use().solved[dayKey()];
   return (
     <section className="recommend" aria-labelledby="rec-h">
       <h2 id="rec-h">Recommended for you</h2>
       <div className="tiles strip">
+        {!today && <Tile icon="target" tag="Today" name="Daily puzzle" note="Keep your streak going" to="daily" />}
+        {unreviewed && <button className="tile" onClick={() => { reviewing.set({ id: unreviewed.id, ply: 0 }); go('review'); }}><span className="tile-art"><Icon name="insights" size={26} /></span><span className="tile-text"><em>Review</em><b>Your last game</b><small>Find the move that mattered</small></span></button>}
         {lesson && <Tile icon="learn" tag="Next lesson" name={lesson.name} note={lesson.course.name} to="lesson" param={lesson.id} />}
         <Tile icon="puzzle" tag="Puzzles" name="Your level" note={`Rated ${p.rating}`} to="solve" />
         {theme && <Tile icon="target" tag="Weak spot" name={THEMES[theme]} note={mistake ? `From your games: ${mistake.name.toLowerCase()}` : 'You miss these most'} to="solve" param={theme} />}

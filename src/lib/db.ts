@@ -28,11 +28,20 @@ const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 const failed = () => set({ unsaved: true });
 
+/** A record that is missing its basics would break every list it appears in. */
+export const isGame = (g: unknown): g is GameRecord => {
+  const x = g as GameRecord;
+  return !!x && typeof x.id === 'string' && typeof x.white === 'string' && typeof x.black === 'string' && typeof x.result === 'string' && typeof x.date === 'number' && Array.isArray(x.moves) && x.moves.every((m) => typeof m === 'string');
+};
+export const storedGames = () => db.games.toArray().then((all) => all.filter(isGame), () => state.mine);
+export const putGames = (list: GameRecord[]) => db.games.bulkPut(list);
+export const wipeGames = () => db.games.clear();
+
 let opened = false;
 function open() {
   if (opened) return; opened = true;
   db.games.toArray().then(
-    (stored) => { const now = new Set(state.mine.map((g) => g.id)); set({ mine: [...state.mine, ...stored.filter((g) => !now.has(g.id))], ready: true }); },
+    (all) => { const stored = all.filter(isGame); const now = new Set(state.mine.map((g) => g.id)); set({ mine: [...state.mine, ...stored.filter((g) => !now.has(g.id))], ready: true }); },
     () => set({ ready: true, unsaved: true }),
   );
 }

@@ -63,7 +63,7 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
     clean.current = ok;
     if (theme) return;
     setDelta(d);
-    puzzleStats.set((x) => { const streak = ok ? x.streak + 1 : 0; return { rating: x.rating + d, streak, best: Math.max(x.best, streak), log: [...x.log, ok].slice(-10) }; });
+    puzzleStats.set((x) => { const streak = ok ? x.streak + 1 : 0; return { rating: x.rating + d, streak, best: Math.max(x.best, streak), log: [...x.log, ok].slice(-10), history: [...x.history, [Date.now(), x.rating + d] as [number, number]].slice(-500) }; });
   };
   const finish = (state: 'solved' | 'shown') => { setPhase(state); puzzleStats.set((x) => ({ done: [...x.done.filter((d) => d !== p.id), p.id] })); };
   const onMove = (uci: string) => {

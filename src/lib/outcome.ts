@@ -16,8 +16,11 @@ export function outcome(moves: string[], startFen?: string): Outcome | null {
   return null;
 }
 
-/** Running out of time loses, unless the other side has only a king left to win with. */
+/** Running out of time loses, unless the other side has no way left to give mate. */
 export function outOfTime(moves: string[], loser: Color, startFen?: string): Outcome {
-  const canWin = replay(moves, startFen).board().flat().some((p) => p && p.color !== loser && p.type !== 'k');
+  const men = replay(moves, startFen).board().flat().filter((p) => p && p.type !== 'k');
+  const theirs = men.filter((p) => p!.color !== loser).map((p) => p!.type), bare = men.length === theirs.length;
+  // A lone bishop or knight can only mate with help from the loser's own pieces.
+  const canWin = theirs.length > 1 || (theirs.length === 1 && (!'bn'.includes(theirs[0]) || !bare));
   return canWin ? { result: loser === 'w' ? '0-1' : '1-0', reason: 'time' } : { result: '1/2-1/2', reason: 'insufficient material' };
 }

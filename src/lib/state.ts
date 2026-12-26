@@ -4,7 +4,7 @@ import { PIECE_SETS, type PieceSet, type PieceStyle } from '../components/pieces
 import { useLibrary } from './db';
 import { createStore } from './store';
 import { mainTheme, THEMES } from './themes';
-import { newTree } from './tree';
+import { newTree, treeFromMoves } from './tree';
 
 /* ---------- Settings ---------- */
 export type BoardTheme = 'walnut' | 'rosewood' | 'stone' | 'club' | 'sage';
@@ -30,6 +30,8 @@ export interface LiveGame {
   id: string; mode: 'bot' | 'pass'; level: number; you: Color; tc: string;
   /** The coach comments as you play. */
   coach?: boolean;
+  /** Who is playing each side in pass and play. */
+  names?: { w: string; b: string };
   startFen?: string; moves: string[];
   /** Milliseconds left, after each move. Index 0 is the start. Empty when there is no clock. */
   clock: { w: number; b: number }[];
@@ -37,7 +39,14 @@ export interface LiveGame {
   spent: number;
   result: Result; reason: string; flipped: boolean; startedAt: number;
 }
-export const live = createStore<{ game: LiveGame | null }>('xhess.live', { game: null });
+/** A saved game is only picked up again if every move in it still plays. */
+const playable = ({ game: g }: { game: LiveGame | null }) => {
+  if (g === null) return true;
+  if (!Array.isArray(g.moves) || !Array.isArray(g.clock) || !(g.level >= 1 && g.level <= 8)) return false;
+  treeFromMoves(g.moves, g.startFen); // throws on a broken game, which restore treats as damaged
+  return true;
+};
+export const live = createStore<{ game: LiveGame | null }>('xhess.live', { game: null }, playable);
 
 export function startGame(g: Pick<LiveGame, 'mode' | 'level' | 'you' | 'tc'> & Partial<LiveGame>) {
   const ms = g.tc === 'none' ? 0 : Number(g.tc.split('+')[0]) * 60000;
@@ -88,9 +97,9 @@ export const reviewing = createStore<{ id: string | null; ply: number }>('xhess.
 export interface AnalysisState { tree: GameTree; current: string; flipped: boolean; title: string; labels: Record<string, Label>; headers: Record<string, string>; result: Result }
 export const analysis = createStore<AnalysisState>('xhess.analysis', {
   tree: newTree(), current: 'n0', flipped: false, title: 'New analysis', labels: {}, headers: {}, result: '*',
-});
+}, (a) => !!a.tree.nodes[a.tree.root] && !!a.tree.nodes[a.current]);
 
 /* ---------- Puzzles ---------- */
-export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]> }>('xhess.puzzles', {
-  rating: 1200, streak: 0, best: 0, done: [], log: [], themes: {},
+export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Rating after each rated puzzle, with when. */ history: [number, number][]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]> }>('xhess.puzzles', {
+  rating: 1200, streak: 0, best: 0, done: [], log: [], history: [], themes: {},
 });

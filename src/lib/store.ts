@@ -1,9 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
+const kind = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
+
+/** Keeps the saved fields that still have the right shape, so damaged data can't break a screen. */
+export function restore<T extends object>(initial: T, raw: string | null, valid?: (s: T) => boolean): T {
+  try {
+    const saved: unknown = JSON.parse(raw ?? '');
+    if (kind(saved) !== 'object') return initial;
+    const next = { ...initial } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(saved as object)) if (!(k in next) || next[k] === null || kind(next[k]) === kind(v)) next[k] = v;
+    return !valid || valid(next as T) ? (next as T) : initial;
+  } catch { return initial; }
+}
+
 /** A tiny persisted store. Storage can be missing or full, so every access is guarded. */
-export function createStore<T extends object>(key: string, initial: T) {
+export function createStore<T extends object>(key: string, initial: T, valid?: (s: T) => boolean) {
   let state = initial;
-  try { const raw = localStorage.getItem(key); if (raw) state = { ...initial, ...JSON.parse(raw) }; } catch { /* start fresh */ }
+  try { state = restore(initial, localStorage.getItem(key), valid); } catch { /* storage is blocked */ }
   const subs = new Set<() => void>();
   const get = () => state;
   const set = (patch: Partial<T> | ((s: T) => Partial<T>)) => {
