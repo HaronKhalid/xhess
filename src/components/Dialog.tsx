@@ -7,7 +7,11 @@ export function Dialog({ open, onClose, title, children, wide = false, className
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser focuses the close button, which rings it as if it were the thing to press; focus the dialog instead.
+      if (document.activeElement?.getAttribute('aria-label') === 'Close') { d.tabIndex = -1; d.focus(); }
+    }
     if (!open && d.open) d.close();
   }, [open]);
   if (!open) return null;

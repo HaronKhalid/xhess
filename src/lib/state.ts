@@ -106,6 +106,6 @@ export const analysis = createStore<AnalysisState>('xhess.analysis', {
 }, (a) => !!a.tree.nodes[a.tree.root] && !!a.tree.nodes[a.current]);
 
 /* ---------- Puzzles ---------- */
-export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Rating after each rated puzzle, with when. */ history: [number, number][]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]>; points: number; solved: number; tried: number; /** Total time spent on rated puzzles. */ ms: number; recent: Attempt[] }>('xhess.puzzles', {
-  rating: 1200, streak: 0, best: 0, done: [], log: [], history: [], themes: {}, points: 0, solved: 0, tried: 0, ms: 0, recent: [],
+export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Rating after each rated puzzle, with when. */ history: [number, number][]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]>; solved: number; tried: number; /** Total time spent on rated puzzles. */ ms: number; recent: Attempt[] }>('xhess.puzzles', {
+  rating: 1200, streak: 0, best: 0, done: [], log: [], history: [], themes: {}, solved: 0, tried: 0, ms: 0, recent: [],
 });

@@ -23,7 +23,7 @@ export function Learn() {
             return (
               <section key={c.id} className={`unit zone-${zoneAt(ci).id}`} aria-labelledby={`c-${c.id}`}>
                 <header><BotFace bot={BOTS[c.coach - 1]} size={52} /><div><h2 id={`c-${c.id}`}>{c.name}</h2><small>{c.note}</small></div><span className="num">{n}/{c.lessons.length}</span></header>
-                <Path steps={steps} label={c.name} />
+                <Path steps={steps} label={c.name} dense />
                 {c.theme && <button className="btn" onClick={() => go('solve', c.theme)}><Icon name="target" />Practise with puzzles</button>}
               </section>
             );

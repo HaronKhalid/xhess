@@ -1,36 +1,64 @@
-/* Zones: each has a sky, a ground and its own stones */
-.zone-meadow { --sky: #24503a; --ground: #1b3b2b; --stone: #4c9a63; --stone-edge: #2c6040; }
-.zone-desert { --sky: #6a4626; --ground: #4a301b; --stone: #c07c3a; --stone-edge: #7a4a20; }
-.zone-ocean { --sky: #175272; --ground: #0f3550; --stone: #3a86b0; --stone-edge: #215573; }
-.zone-ice { --sky: #4a6a8c; --ground: #314a66; --stone: #7fa3c8; --stone-edge: #4d6b8c; }
-.zone-ember { --sky: #562026; --ground: #371418; --stone: #a8364a; --stone-edge: #6a1d2c; }
-.zone-night { --sky: #2b2452; --ground: #181330; --stone: #6a59ac; --stone-edge: #3f346c; }
+/* Zones: a sky, two ground colours for the checks, and the stones */
+.zone-meadow { --sky: #2c5c3a; --ground: #2f6a40; --ground2: #367748; --stone: #4f9a5c; }
+.zone-desert { --sky: #7d5128; --ground: #9a6a39; --ground2: #a87642; --stone: #d28f4a; }
+.zone-ocean { --sky: #13496b; --ground: #155a82; --ground2: #1a678f; --stone: #3f9ac4; }
+.zone-ice { --sky: #557a9e; --ground: #7598b9; --ground2: #83a6c6; --stone: #4f7fb8; }
+.zone-ember { --sky: #571a22; --ground: #6a2029; --ground2: #782831; --stone: #c23f4c; }
+.zone-night { --sky: #241e4a; --ground: #221c46; --ground2: #2b2457; --stone: #6e5ab8; }
 
 .trail-scroll { container-type: inline-size; overflow-x: hidden; }
 .path { isolation: isolate; }
 .path li { translate: none; position: relative; left: var(--x); }
-.deco { position: absolute; top: 50%; left: calc(50% - var(--x) + var(--side) * (50cqw - 30px)); width: 64px; height: 64px; translate: -50% -50%; z-index: -1; pointer-events: none; }
-.path li > .deco { display: block; min-width: 0; }
+
+/* Stones */
+.stone { width: 74px; height: 56px; margin: 0; }
+.stone::before { content: none; }
+.tile3d { position: absolute; left: -3px; top: -2px; width: 80px; height: 64px; overflow: visible; --top: var(--stone); }
+.t-shadow { fill: rgb(0 0 0 / .28); }
+.t-top { fill: color-mix(in srgb, var(--top) 78%, #fff); }
+.t-face { fill: var(--top); }
+.t-left { fill: color-mix(in srgb, var(--top) 72%, #000); }
+.t-right { fill: color-mix(in srgb, var(--top) 52%, #000); }
+.t-check { fill: none; stroke: #fff; stroke-width: 6.500; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 0 rgb(0 0 0 / .3)); }
+.stone > span { position: relative; z-index: 1; margin-top: -9px; font-size: 19px; font-weight: 800; text-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+.path .todo .stone { opacity: 1; }
+.path .done .tile3d { --top: #76b947; }
+.path .now .tile3d { --top: #efb52f; filter: drop-shadow(0 0 9px rgb(255 214 90 / .85)); }
+.stone .piece-art { width: 62px; height: 62px; margin-top: -34px; filter: drop-shadow(0 3px 2px rgb(0 0 0 / .4)); }
+.path button:hover .tile3d { filter: brightness(1.15); }
+.path button:active .stone { translate: 0 3px; }
+.flag { position: relative; z-index: 2; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
+
+/* Props */
+.path li > .deco { display: block; position: absolute; top: 50%; left: calc(50% - var(--x) + var(--side) * (50cqw - 40px)); width: 124px; height: 124px; min-width: 0; max-width: none; translate: -50% -55%; z-index: -1; pointer-events: none; user-select: none; }
 .path li > .far-art { display: none; }
-@container (min-width: 560px) {
-  .deco { width: 92px; height: 92px; left: calc(50% - var(--x) + var(--side) * (50cqw - 70px)); }
-}
-/* The second, smaller drawing needs room to stand clear of the first. */
-@container (min-width: 720px) {
-  .path li > .far-art { display: block; width: 58px; height: 58px; opacity: .8; top: 0; left: calc(50% - var(--x) + var(--side) * 200px); }
+@container (min-width: 520px) {
+  .path li > .deco { width: 190px; height: 190px; left: calc(50% - var(--x) + var(--side) * (50cqw - 80px)); }
+  .path li > .far-art { display: block; width: 104px; height: 104px; left: calc(50% - var(--x) + var(--side) * 180px); }
 }
 
-/* Puzzle path: full-width bands of land behind the steps */
-.puzzles-trail .path { gap: 0; padding: 0; width: 100%; }
-.puzzles-trail .path li { padding: 10px 0; }
-.puzzles-trail .path li::before { content: ''; position: absolute; z-index: -2; top: 0; bottom: 0; left: calc(50% - var(--x) - 50cqw - 16px); width: calc(100cqw + 32px); background: var(--ground); }
-.puzzles-trail .path li.zone-top::before { background: linear-gradient(var(--sky), var(--ground)); }
+/* Puzzle path: one continuous checkered ground, a band for each step */
 .puzzles-trail { background: var(--ground); }
-.puzzles-trail .trail-zone { background: var(--sky); }
-.puzzles-trail .path .todo .stone { opacity: .85; }
+.puzzles-trail .trail-zone, .puzzles-trail .trail-foot { background: var(--sky); }
 .puzzles-trail .trail-scroll { padding-block: 0; }
+.puzzles-trail .path { gap: 0; padding: 30px 0 20px; width: 100%; }
+.puzzles-trail .path li { height: 48px; }
+.puzzles-trail .path li > * { align-content: start; }
+.puzzles-trail .path li > div, .puzzles-trail .path li > button { height: 48px; min-width: 78px; }
+.puzzles-trail .path li::before, .learn-trail .unit { background: repeating-conic-gradient(from 45deg, var(--ground) 0 25%, var(--ground2) 0 50%) 0 0 / 80px 48px; }
+.puzzles-trail .path li::before { content: ''; position: absolute; z-index: -2; top: 0; bottom: 0; left: calc(50% - var(--x) - 50cqw - 16px); width: calc(100cqw + 32px); }
+.puzzles-trail .path li:first-child::before { top: -30px; }
+.puzzles-trail .path li:last-child::before { bottom: -20px; }
+/* Labels sit beside their stone, towards the middle, so they don't cover the next one. */
+.puzzles-trail .path .flag { position: absolute; top: 14px; left: calc(100% + 2px); white-space: nowrap; }
+.puzzles-trail .path .east .flag { left: auto; right: calc(100% + 2px); }
 
-/* Lesson path: one land per course */
+/* Lesson path: one land for each course */
 .learn-trail .trail-scroll { padding-top: 0; }
-.learn-trail .unit { margin-inline: -16px; padding: var(--sp-4) 16px var(--sp-5); background: linear-gradient(var(--sky), var(--ground)); }
-.learn-trail .unit .path { justify-self: stretch; }
+.learn-trail .unit { margin-inline: -16px; padding: var(--sp-4) 16px var(--sp-5); }
+.learn-trail .unit > header { background: var(--sky); box-shadow: 0 4px 0 rgb(0 0 0 / .25); }
+.learn-trail .unit .path { justify-self: stretch; gap: 14px; }
+.learn-trail .path .stone-name { background: rgb(0 0 0 / .55); padding: 2px 10px; border-radius: var(--r-md); }
+.learn-trail .unit > .btn { background: var(--sky); }
+.learn-trail .path li > .deco { width: 108px; height: 108px; left: calc(50% - var(--x) + var(--side) * (50cqw - 34px)); }
+@container (min-width: 520px) { .learn-trail .path li > .deco { width: 150px; height: 150px; left: calc(50% - var(--x) + var(--side) * (50cqw - 70px)); } }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { ADAPTIVE_ID, bookMove, botById, BOTS, engineFor, ENGINE_ID, GROUPS, isBotId, styled } from './bots';
 import { botCrowns, crownsFor } from './progress';
-import { pointsFor, ratingChange } from './scoring';
+import { ratingChange } from './scoring';
 import { styleScore } from './styles';
 import { paceOf, parseTc, PRESETS, tcName } from './time';
 import { splitUci } from './tree';
@@ -70,11 +70,11 @@ describe('scores', () => {
     expect(botCrowns([game('1', 4), game('2'), game('3', 1)]).get(3)).toBe(3);
   });
   it('does not rate games where you had help', () => expect(ratingHistory([game('1'), game('2', 1)]).map((p) => p.id)).toEqual(['1']));
-  it('rewards harder puzzles, streaks and speed, and nothing for a miss', () => {
-    expect(pointsFor(2000, true, 1, 60_000).total).toBeGreaterThan(pointsFor(800, true, 1, 60_000).total);
-    expect(pointsFor(1200, true, 6, 60_000).total).toBeGreaterThan(pointsFor(1200, true, 1, 60_000).total);
-    expect(pointsFor(1200, true, 1, 2000).total).toBeGreaterThan(pointsFor(1200, true, 1, 60_000).total);
-    expect(pointsFor(1200, false, 9, 1000).total).toBe(0);
+  it('moves the puzzle rating up and down like Elo', () => {
+    expect(ratingChange(1200, 1600, true, 50)).toBeGreaterThan(ratingChange(1200, 800, true, 50));
+    expect(ratingChange(1200, 800, false, 50)).toBeLessThan(ratingChange(1200, 1600, false, 50));
+    expect(ratingChange(2400, 400, true, 50)).toBe(1);
+    expect(ratingChange(400, 2600, false, 50)).toBe(-1);
     expect(ratingChange(1200, 1200, true, 50, true)).toBe(0);
     expect(ratingChange(1200, 1200, true, 0)).toBeGreaterThan(ratingChange(1200, 1200, true, 50));
   });

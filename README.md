@@ -43,7 +43,7 @@
 | **Openings** | Explorer over the named openings, with your own results on each move |
 | **Set up** | Board editor with FEN in and out; analyse it or play from it |
 | **PGN** | Import files with many games, variations and comments; export one game or your library |
-| **Puzzles** | 11,000 rated puzzles by theme, points, streaks and a puzzle profile, daily puzzle, rush, battles against bots |
+| **Puzzles** | 11,000 rated puzzles by theme, an Elo puzzle rating, streaks and a profile, daily puzzle, rush, battles against bots |
 | **Learn** | 30 lessons and endgame exercises |
 | **Voice** | Welcome by name, lessons and endgames read aloud, a talking coach; mute any time |
 | **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
@@ -161,7 +161,7 @@ Winning earns up to three crowns: three without help, fewer with hints or take-b
 | Classical | 60+0, 90+30 |
 | Custom | 0.25 to 180 minutes, 0 to 60 seconds |
 
-Each pace has its own game rating. Rated puzzles move a separate puzzle rating (faster for your first 20), and earn points for difficulty, streak and speed. A hint halves the points and gives no rating gain.
+Each pace has its own game rating. Puzzles move a separate Elo rating: it goes up when you solve and down when you miss, by more when the result is a surprise, and faster for your first 20. A solve with a hint gains nothing.
 
 ### How game review works
 

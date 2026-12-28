@@ -14,7 +14,7 @@ export function PuzzleHub() {
   const p = puzzleStats.use(), { runs } = training.use(), { data } = usePuzzles(), look = settings.use();
   const wins = runs.filter((r) => r.mode === 'battle' && r.score > (r.botScore ?? 0)).length, best = Math.max(bestOf(runs, '3'), bestOf(runs, '5'), bestOf(runs, 'survival'));
   const { level, into } = puzzleLevel(p.done.length), box = useRef<HTMLDivElement>(null);
-  const top = level + 14, bottom = Math.max(1, level - 3);
+  const top = level + 22, bottom = Math.max(1, level - 3);
   const steps: Step[] = Array.from({ length: top - bottom + 1 }, (_, i) => top - i).map((n) => ({
     key: 'l' + n, zone: zoneOf(n).id, top: n % ZONE_SIZE === 0, mark: n === level ? <Piece type="p" color="w" set={look.pieces} style={look.style} /> : n,
     state: n < level ? 'done' : n === level ? 'now' : 'todo', flag: n === level ? `Level ${level}` : (n - 1) % ZONE_SIZE === 0 ? zoneOf(n).name : undefined, onClick: n === level ? () => go('solve') : undefined,
@@ -31,10 +31,10 @@ export function PuzzleHub() {
   }, [level]);
   return (
     <main className="page journey" id="main">
-      <header className="page-head"><h1>Puzzles</h1><button className="btn" onClick={() => go('puzzlestats')}><Icon name="insights" /><span className="num">Rated {p.rating}</span></button></header>
+      <header className="page-head"><h1>Puzzles</h1><button className="btn" onClick={() => go('puzzlestats')}><Icon name="insights" />Profile</button></header>
       <div className="journey-grid">
         <section className={`trail puzzles-trail zone-${zoneOf(level).id}`} aria-label="Your puzzle path">
-          <div className="trail-zone"><span>{zoneOf(level).name}</span><span className="num"><Icon name="target" size={16} />{p.points.toLocaleString()} points</span><span className="num"><Icon name="flame" size={16} />{p.streak}</span></div>
+          <div className="trail-zone"><span>{zoneOf(level).name}</span><span className="num"><Icon name="target" size={16} />Rating {p.rating}</span><span className="num"><Icon name="flame" size={16} />{p.streak}</span></div>
           <div className="trail-scroll" ref={box}><Path steps={steps} label="Puzzle levels" from={top % 8} /></div>
           <div className="trail-foot">
             <div className="bar-h"><span>Level {level}</span><span className="num">{into} of {PER_LEVEL} to level {level + 1}</span></div>
