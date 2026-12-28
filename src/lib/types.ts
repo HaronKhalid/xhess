@@ -63,6 +63,10 @@ export interface GameRecord {
   /** Which side the person using the app played, if any. */
   you?: Color;
   botLevel?: number;
+  /** The strength played at, for bots whose strength can be chosen. */
+  botRating?: number;
+  /** Hints and take-backs used. A game with any is not rated. */
+  help?: number;
   timeControl: string;
   result: Result;
   reason: string;

@@ -76,7 +76,7 @@ export function splitGames(text: string): string[] {
 /** A saved game as PGN. */
 export function gameToPgn(g: GameRecord): string {
   const d = new Date(g.date), two = (n: number) => String(n).padStart(2, '0');
-  const tc = /^(\d+)\+(\d+)$/.exec(g.timeControl);
+  const tc = /^(\d+(?:\.\d+)?)\+(\d+)$/.exec(g.timeControl);
   return toPgn(treeFromMoves(g.moves, g.startFen), {
     Date: `${d.getUTCFullYear()}.${two(d.getUTCMonth() + 1)}.${two(d.getUTCDate())}`, White: g.white, Black: g.black,
     ...(tc ? { TimeControl: `${+tc[1] * 60}+${tc[2]}` } : {}), ...(g.reason ? { Termination: g.reason } : {}),

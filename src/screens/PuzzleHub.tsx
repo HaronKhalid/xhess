@@ -8,6 +8,7 @@ import { THEMES } from '../lib/themes';
 import { bestOf, training } from '../lib/training';
 import { puzzleLevel, PER_LEVEL } from '../lib/progress';
 import { go } from '../lib/route';
+import { ZONE_SIZE, zoneOf } from '../lib/zones';
 
 export function PuzzleHub() {
   const p = puzzleStats.use(), { runs } = training.use(), { data } = usePuzzles(), look = settings.use();
@@ -16,14 +17,15 @@ export function PuzzleHub() {
   const top = level + 4, bottom = Math.max(1, level - 3);
   const steps: Step[] = Array.from({ length: top - bottom + 1 }, (_, i) => top - i).map((n) => ({
     key: 'l' + n, mark: n === level ? <Piece type="p" color="w" set={look.pieces} style={look.style} /> : n,
-    state: n < level ? 'done' : n === level ? 'now' : 'todo', flag: n === level ? `Level ${level}` : undefined, onClick: n === level ? () => go('solve') : undefined,
+    state: n < level ? 'done' : n === level ? 'now' : 'todo', flag: n === level ? `Level ${level}` : (n - 1) % ZONE_SIZE === 0 ? zoneOf(n).name : undefined, onClick: n === level ? () => go('solve') : undefined,
   }));
   useEffect(() => { const b = box.current, c = b?.querySelector<HTMLElement>('.now'); if (b && c) b.scrollTop = c.offsetTop - b.clientHeight / 2 + c.clientHeight / 2; }, [level]);
   return (
     <main className="page journey" id="main">
-      <header className="page-head"><h1>Puzzles</h1><p className="num dim">Rated {p.rating}{p.streak ? `, ${p.streak} in a row` : ''}</p></header>
+      <header className="page-head"><h1>Puzzles</h1><button className="btn" onClick={() => go('puzzlestats')}><Icon name="insights" /><span className="num">Rated {p.rating}</span></button></header>
       <div className="journey-grid">
-        <section className="trail puzzles-trail" aria-label="Your puzzle path">
+        <section className={`trail puzzles-trail zone-${zoneOf(level).id}`} aria-label="Your puzzle path">
+          <div className="trail-zone"><span>{zoneOf(level).name}</span><span className="num"><Icon name="target" size={16} />{p.points.toLocaleString()} points</span><span className="num"><Icon name="flame" size={16} />{p.streak}</span></div>
           <div className="trail-scroll" ref={box}><Path steps={steps} label="Puzzle levels" from={top % 8} /></div>
           <div className="trail-foot">
             <div className="bar-h"><span>Level {level}</span><span className="num">{into} of {PER_LEVEL} to level {level + 1}</span></div>

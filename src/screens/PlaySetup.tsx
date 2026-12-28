@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { BotFace } from '../components/BotFace';
 import { Icon } from '../components/Icon';
 import { Piece } from '../components/pieces';
-import { BOTS } from '../lib/bots';
+import { TimeControl } from '../components/TimeControl';
+import { ADAPTIVE_ID, botById, BOTS, ENGINE_ID, GROUPS, isBotId, MAX_ENGINE, MIN_ENGINE, type Bot } from '../lib/bots';
 import { go } from '../lib/route';
-import { beatenBots } from '../lib/progress';
+import { botCrowns } from '../lib/progress';
+import { paceOf, ratingHistory } from '../lib/rating';
+import { STYLE_NAME } from '../lib/styles';
 import { createStore } from '../lib/store';
 import { settings, startGame, useGames } from '../lib/state';
 import type { Color } from '../lib/types';
 
-export const TIMES = [['none', 'No clock', 'Take all day'], ['3+2', '3 + 2', 'Blitz'], ['5+0', '5 + 0', 'Blitz'], ['10+0', '10 + 0', 'Rapid'], ['15+10', '15 + 10', 'Rapid']] as const;
-const last = createStore<{ level: number; side: Color | 'random'; tc: string }>('xhess.setup', { level: 3, side: 'w', tc: '10+0' });
+const last = createStore<{ level: number; side: Color | 'random'; tc: string; engine: number }>('xhess.setup', { level: 3, side: 'w', tc: '10+0', engine: 1200 }, (s) => isBotId(s.level));
 
 export function SidePicker({ side, onSide }: { side: Color | 'random'; onSide: (s: Color | 'random') => void }) {
   const look = settings.use();
@@ -22,47 +24,50 @@ export function SidePicker({ side, onSide }: { side: Color | 'random'; onSide: (
       ))}</div></fieldset>
   );
 }
-export function TimePicker({ tc, onTc }: { tc: string; onTc: (t: string) => void }) {
-  return (
-    <fieldset className="choice"><legend>Clock</legend><div className="times">
-      {TIMES.map(([id, name, note]) => <label key={id}><input type="radio" name="tc" checked={tc === id} onChange={() => onTc(id)} /><span><b className="num">{name}</b><small>{note}</small></span></label>)}
-    </div></fieldset>
-  );
-}
 
-const GROUPS = [['New to chess', 1, 3], ['Intermediate', 4, 5], ['Advanced', 6, 7], ['Full strength', 8, 8]] as const;
+const Crowns = ({ n }: { n: number }) => <i className="crowns" role="img" aria-label={`Beaten, ${n} of 3 crowns`}>{'♛'.repeat(n)}</i>;
 
 export function PlaySetup() {
-  const s = last.use(), bot = BOTS[s.level - 1];
+  const s = last.use(), { games } = useGames();
   const [busy, setBusy] = useState(false);
-  const beaten = beatenBots(useGames().games);
-  const start = () => { setBusy(true); startGame({ mode: 'bot', level: s.level, you: s.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : s.side, tc: s.tc }); go('game'); };
+  const crowns = botCrowns(games);
+  // Echo takes your rating at this pace, or your overall one until you have played at it.
+  const mine = ratingHistory(games ?? [], paceOf(s.tc)).at(-1) ?? ratingHistory(games ?? []).at(-1);
+  const strength = (level: number) => (level === ADAPTIVE_ID ? mine?.rating ?? 800 : s.engine);
+  const bot = botById(s.level, strength(s.level));
+  const start = () => {
+    setBusy(true);
+    const variable = s.level === ENGINE_ID || s.level === ADAPTIVE_ID;
+    startGame({ mode: 'bot', level: s.level, you: s.side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : s.side, tc: s.tc, ...(variable ? { rating: bot.rating } : {}) }); go('game');
+  };
+  const card = (x: Bot) => (
+    <label key={x.level} title={x.name}><input type="radio" name="bot" checked={s.level === x.level} onChange={() => last.set({ level: x.level })} />
+      <span className="bot"><BotFace bot={x} size={56} mood={s.level === x.level ? 'glad' : 'calm'} /><b>{x.name}</b><small className="num">{x.rating}</small>{crowns.has(x.level) && <Crowns n={crowns.get(x.level)!} />}</span></label>
+  );
   return (
     <main className="page journey botpick" id="main">
-      <header className="page-head"><h1>Play bots</h1><p className="num dim">{beaten.size} of {BOTS.length} beaten</p></header>
+      <header className="page-head"><h1>Play bots</h1><p className="num dim">{crowns.size} of {BOTS.length} beaten</p></header>
       <div className="journey-grid">
         <div className="bot-list">
-          <button className="tile" onClick={() => go('playcoach')}><span className="tile-art"><BotFace bot={BOTS[3]} size={44} /></span><span className="tile-text"><b>Play coach</b><small>Comments, hints and undo as you play</small></span></button>
           <section className="chosen" aria-live="polite">
-            <BotFace bot={bot} size={104} mood="glad" />
-            <div><p className="bubble">{bot.lines.hello}</p><h2>{bot.name} <small>{bot.strength}</small></h2><p>{bot.bio}</p></div>
+            <BotFace bot={bot} size={88} mood="glad" />
+            <div><p className="bubble">{bot.lines.hello}</p><h2>{bot.name} <small className="num">{bot.rating}</small></h2><p><em>{STYLE_NAME[bot.style]}</em> {bot.bio}</p></div>
           </section>
           <fieldset><legend className="sr">Opponent</legend>
-            {GROUPS.map(([name, a, b]) => (
-              <div key={name} className="bot-group">
-                <h3>{name}</h3>
-                <div className="bots">{BOTS.slice(a - 1, b).map((x) => (
-                  <label key={x.level}><input type="radio" name="bot" checked={s.level === x.level} onChange={() => last.set({ level: x.level })} />
-                    <span className="bot"><BotFace bot={x} size={72} mood={s.level === x.level ? 'glad' : 'calm'} /><b>{x.name}</b><small>{x.title}</small>{beaten.has(x.level) && <i className="won" role="img" aria-label="Beaten"><Icon name="trophy" size={14} /></i>}</span></label>
-                ))}</div>
-              </div>
-            ))}
+            <div className="bot-group"><h3>Special</h3>
+              <div className="bots">{card(botById(ADAPTIVE_ID, strength(ADAPTIVE_ID)))}{card(botById(ENGINE_ID, s.engine))}</div>
+              {s.level === ENGINE_ID && <label className="enginerange"><span className="num">Engine strength {s.engine}</span><input type="range" min={MIN_ENGINE} max={MAX_ENGINE} step="50" value={s.engine} onChange={(e) => last.set({ engine: Number(e.target.value) })} /></label>}
+            </div>
+            {GROUPS.map((name) => {
+              const list = BOTS.filter((b) => b.group === name).sort((a, b) => a.rating - b.rating);
+              return <div key={name} className="bot-group"><h3>{name} <small className="num">{list.filter((b) => crowns.has(b.level)).length}/{list.length}</small></h3><div className="bots">{list.map(card)}</div></div>;
+            })}
           </fieldset>
+          <button className="tile" onClick={() => go('playcoach')}><span className="tile-art"><BotFace bot={BOTS[3]} size={44} /></span><span className="tile-text"><b>Play coach</b><small>Comments, hints and undo as you play</small></span></button>
           <div className="two"><button className="btn" onClick={() => go('friend')}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
         </div>
         <div className="setup-side">
-          <SidePicker side={s.side} onSide={(side) => last.set({ side })} />
-          <TimePicker tc={s.tc} onTc={(tc) => last.set({ tc })} />
+          <div className="setup-row"><TimeControl tc={s.tc} onTc={(tc) => last.set({ tc })} /><SidePicker side={s.side} onSide={(side) => last.set({ side })} /></div>
           <button className="btn primary big" onClick={start} disabled={busy}>Play {bot.name}</button>
         </div>
       </div>

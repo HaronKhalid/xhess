@@ -9,7 +9,7 @@ import { daily, dailyStreak } from '../lib/daily';
 import { dayKey } from '../lib/training';
 import { PER_LEVEL, puzzleLevel } from '../lib/progress';
 import { LearnBar, Recommended } from '../components/Train';
-import { BOTS } from '../lib/bots';
+import { botById } from '../lib/bots';
 import { go, type Route } from '../lib/route';
 import { live, puzzleStats, startGame, useGames } from '../lib/state';
 import { treeFromMoves, mainline, newTree } from '../lib/tree';
@@ -27,7 +27,7 @@ export function Home() {
   const turn = end?.fen.split(' ')[1], mine = g && (g.mode === 'pass' || turn === g.you);
   const last = games?.find((x) => x.you);
   const acts: { icon: string; name: string; note: string; to: Route; run?: () => void }[] = [
-    { icon: 'play', name: 'Play the computer', note: 'Eight bots, from first-timer to full engine', to: 'play' },
+    { icon: 'play', name: 'Play the computer', note: 'Dozens of characters, from first-timer to full engine', to: 'play' },
     { icon: 'swap', name: 'Pass and play', note: 'Two people, one screen', to: 'game', run: () => startGame({ mode: 'pass', level: 1, you: 'w', tc: 'none' }) },
     { icon: 'analyse', name: 'Analyse a position', note: 'Set up a line or paste a PGN', to: 'analysis', run: () => analysis.set({ tree: newTree(), current: 'n0', labels: {}, headers: {}, title: 'New analysis', result: '*' }) },
     { icon: 'puzzle', name: 'Solve puzzles', note: `Rated ${p.rating}, ${p.streak ? `${p.streak} in a row` : 'start a new streak'}`, to: 'puzzles' },
@@ -40,7 +40,7 @@ export function Home() {
         </button>
         <div className="hero-side">
           <div className="hero-text">
-            {on && g.mode === 'bot' && <BotFace bot={BOTS[g.level - 1]} size={64} mood={mine ? 'calm' : 'think'} />}
+            {on && g.mode === 'bot' && <BotFace bot={botById(g.level, g.rating)} size={64} mood={mine ? 'calm' : 'think'} />}
             <h1>{on ? (g.mode === 'pass' ? 'Your game is waiting' : mine ? `Your move against ${opponentName(g)}` : `${opponentName(g)} is about to move`) : 'The board is set'}</h1>
             <p className="num">{on ? `Move ${Math.floor(g.moves.length / 2) + 1}${g.clock.length ? `, ${formatClock(g.clock[g.clock.length - 1][g.you] - g.spent)} on your clock` : ', no clock'}` : 'Pick an opponent and play as many games as you like.'}</p>
             <button className="btn primary big" onClick={() => go(on ? 'game' : 'play')}>{on ? 'Continue game' : 'Play now'}</button>

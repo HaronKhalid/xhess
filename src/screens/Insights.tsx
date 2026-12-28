@@ -7,6 +7,7 @@ import { isError, LABEL_ORDER, LABELS } from '../lib/coach';
 import { DRILLS } from '../lib/lessons';
 import { paceOf, PACES, ratingHistory, type Pace } from '../lib/rating';
 import { RatingLine } from '../components/RatingLine';
+import { PACE_ICON } from '../lib/time';
 import { training } from '../lib/training';
 import { LabelBadge } from '../components/LabelBadge';
 import { StatTiles } from '../components/StatTiles';
@@ -61,7 +62,7 @@ export function Insights() {
       <StatTiles />
       {!n ? <Empty icon="insights" title="No games yet" text="Play a game and your stats start here."><button className="btn primary" onClick={() => go('play')}>Play a game</button></Empty> : <>
         <p className="games-count"><b className="num">{n}</b> {n === 1 ? 'game' : 'games'}</p>
-        {!pace && <ul className="statrows">{PACES.map((p) => { const h = ratingHistory(mine, p), last = h[h.length - 1]?.rating; return <li key={p}><button onClick={() => setPace(p)}><Icon name={p === 'Blitz' ? 'bolt' : p === 'Rapid' ? 'clock' : 'play'} /><span>{p}</span><b className="num">{last ?? '–'}</b><Icon name="next" size={18} /></button></li>; })}
+        {!pace && <ul className="statrows">{PACES.map((p) => { const h = ratingHistory(mine, p), last = h[h.length - 1]?.rating; return <li key={p}><button onClick={() => setPace(p)}><Icon name={PACE_ICON[p]} /><span>{p}</span><b className="num">{last ?? '–'}</b><Icon name="next" size={18} /></button></li>; })}
           <li><button onClick={() => setTab('Moves')}><LabelBadge label="brilliant" size={22} /><span>Brilliant moves</span><b className="num">{labelCount('brilliant')}</b><Icon name="next" size={18} /></button></li></ul>}
         <div className="seg" role="group" aria-label="Section">{TABS.map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
         {tab === 'Overview' && <>

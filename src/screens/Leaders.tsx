@@ -21,8 +21,8 @@ export function Leaders() {
           {top.length ? <ol className="ranks">{top.map((r, i) => <li key={r.date}><span className="num dim">{i + 1}</span><b className="num">{r.score}</b><span>{r.mode === 'battle' ? `${r.score > r.botScore! ? 'Beat' : r.score === r.botScore ? 'Tied' : 'Lost to'} ${BOTS[r.level! - 1].name}, ${r.score}–${r.botScore}` : 'solved'}</span><small>{when(r.date)}</small></li>)}</ol>
             : <p className="empty-note">No runs yet in this mode.</p>}
           <button className="btn primary" onClick={() => go(mode === 'battle' ? 'battle' : 'rush')}>{mode === 'battle' ? 'Start a battle' : 'Start a rush'}</button></section>
-        <section className="card"><h2>Bot ladder</h2><p className="dim">Beat them all, from Pip to Zero.</p>
-          <ol className="ladder">{BOTS.map((b) => {
+        <section className="card"><h2>Bot ladder</h2><p className="dim">The first eight, and everyone else you have played.</p>
+          <ol className="ladder">{BOTS.filter((b) => b.level <= 8 || (games ?? []).some((x) => x.botLevel === b.level && x.source === 'played')).map((b) => {
             const g = (games ?? []).filter((x) => x.botLevel === b.level && x.source === 'played').map(outcomeFor), n = (o: string) => g.filter((x) => x === o).length;
             return <li key={b.level}><BotFace bot={b} size={36} /><span><b>{b.name}</b><small className="num">{g.length ? `${n('win')} won, ${n('draw')} drawn, ${n('loss')} lost` : 'Not played yet'}</small></span>{n('win') > 0 && <span className="outcome win"><Icon name="trophy" size={16} />Beaten</span>}</li>;
           })}</ol>

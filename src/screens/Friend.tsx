@@ -6,7 +6,7 @@ import { go } from '../lib/route';
 import { cleanName, profile, removeOpponent, saveOpponent, shownName } from '../lib/profile';
 import { startGame, useGames } from '../lib/state';
 import type { GameRecord } from '../lib/types';
-import { TimePicker } from './PlaySetup';
+import { TimeControl } from '../components/TimeControl';
 
 /** Your wins, draws and losses against someone, from games where the names match. */
 function score(games: GameRecord[], me: string, them: string): [number, number, number] {
@@ -35,7 +35,7 @@ export function Friend() {
       <div className="friend-grid">
         <section className="card"><h2>On this screen</h2><p>Share one device and pass it after each move.</p>
           <NameFields names={names} onChange={setNames} />
-          <TimePicker tc={tc} onTc={setTc} />
+          <div className="tcline"><span>Clock</span><TimeControl tc={tc} onTc={setTc} /></div>
           <button className="btn primary big" onClick={start}><Icon name="swap" />Pass and play</button></section>
         <section className="card"><h2>Local opponents</h2>
           {opponents.length ? <ul className="rivals">{opponents.map((o) => {

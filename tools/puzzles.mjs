@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { Chess } from 'chess.js';
 
-const PER_BUCKET = 200, KEEP = new Set(('mateIn1 mateIn2 mateIn3 fork pin skewer discoveredAttack doubleCheck backRankMate smotheredMate hangingPiece trappedPiece sacrifice deflection attraction promotion quietMove defensiveMove kingsideAttack intermezzo zugzwang ' +
+const PER_BUCKET = 500, KEEP = new Set(('mateIn1 mateIn2 mateIn3 fork pin skewer discoveredAttack doubleCheck backRankMate smotheredMate hangingPiece trappedPiece sacrifice deflection attraction promotion quietMove defensiveMove kingsideAttack intermezzo zugzwang ' +
   'pawnEndgame rookEndgame queenEndgame bishopEndgame knightEndgame opening middlegame endgame').split(' '));
 let text = '';
 const stream = fs.createReadStream(process.argv[2]).pipe(zlib.createZstdDecompress());

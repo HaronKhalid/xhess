@@ -12,7 +12,10 @@ import { Icon } from '../components/Icon';
 import { MoveList } from '../components/MoveList';
 import { PlayerBar } from '../components/PlayerBar';
 import { SwipeTabs } from '../components/SwipeTabs';
-import { BOTS, sampleMove } from '../lib/bots';
+import { bookMove, botById, BOTS, sampleMove, styled } from '../lib/bots';
+import { styleScore } from '../lib/styles';
+import { paceOf, ratingHistory } from '../lib/rating';
+import { tcName } from '../lib/time';
 import { saveGame } from '../lib/db';
 import { engine } from '../lib/engine';
 import { outcome, outOfTime } from '../lib/outcome';
@@ -25,17 +28,16 @@ import { VoiceButtons } from '../components/VoiceButtons';
 import { saveOpponent, shownName } from '../lib/profile';
 import { NameFields } from '../components/NameFields';
 import { countToday } from '../lib/training';
-import { live, reviewing, startGame, useOpenings, type LiveGame as Live } from '../lib/state';
+import { live, reviewing, startGame, useGames, useOpenings, type LiveGame as Live } from '../lib/state';
 import { mainline, splitUci, treeFromMoves } from '../lib/tree';
 import type { Color, Label, Result } from '../lib/types';
 
-export const tcName = (tc: string) => (tc === 'none' ? 'No clock' : tc);
 const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', agreement: 'by agreement' };
 export const reasonText = (r: string) => REASON[r] ?? 'by ' + r;
 
 /** The name of one side in pass and play. */
 export const sideName = (g: Live, c: Color) => g.names?.[c].trim() || (c === 'w' ? 'White' : 'Black');
-export const opponentName = (g: Live) => (g.coach ? 'Coach' : g.mode === 'bot' ? BOTS[g.level - 1].name : sideName(g, 'b'));
+export const opponentName = (g: Live) => (g.coach ? 'Coach' : g.mode === 'bot' ? botById(g.level, g.rating).name : sideName(g, 'b'));
 
 export function LiveGame() {
   const { game } = live.use();
@@ -53,13 +55,13 @@ function Table({ g }: { g: Live }) {
   const [ply, setPly] = useState(g.moves.length);
   const [confirm, setConfirm] = useState<'resign' | 'draw' | null>(null);
   const [showEnd, setShowEnd] = useState(g.result !== '*');
-  const [chat, setChat] = useState<{ who: 'bot' | 'you'; text: string }[]>(() => (g.mode === 'bot' ? [{ who: 'bot', text: BOTS[g.level - 1].lines.hello }] : []));
+  const [chat, setChat] = useState<{ who: 'bot' | 'you'; text: string }[]>(() => (g.mode === 'bot' ? [{ who: 'bot', text: botById(g.level, g.rating).lines.hello }] : []));
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const openings = useOpenings().data;
   const at = Math.min(ply, g.moves.length), end = line[line.length - 1], node = line[at];
   const turn = end.fen.split(' ')[1] as Color, over = g.result !== '*';
-  const bot = g.mode === 'bot' ? BOTS[g.level - 1] : null;
+  const bot = g.mode === 'bot' ? botById(g.level, g.rating) : null;
   const phone = usePhone();
   const [paused, setPaused] = useState(false), [options, setOptions] = useState(false);
   const engineSide = g.mode === 'bot' && turn !== g.you && !over;
@@ -97,7 +99,7 @@ function Table({ g }: { g: Live }) {
     const other = opponentName(g);
     if (moves.length > 1) saveGame({
       id: g.id, date: Date.now(), white: g.mode === 'pass' ? sideName(g, 'w') : g.you === 'w' ? 'You' : other, black: g.mode === 'pass' ? sideName(g, 'b') : g.you === 'b' ? 'You' : other,
-      you: g.mode === 'pass' ? undefined : g.you, botLevel: g.mode === 'bot' && !g.startFen ? g.level : undefined, timeControl: g.tc, result, reason, moves, startFen: g.startFen,
+      you: g.mode === 'pass' ? undefined : g.you, botLevel: g.mode === 'bot' && !g.startFen ? g.level : undefined, botRating: g.rating, help: g.help, timeControl: g.tc, result, reason, moves, startFen: g.startFen,
       clocks: clock.length ? moves.map((_, i) => Math.round(clock[i + 1][i % 2 ? 'b' : 'w'] / 100) / 10) : undefined, source: 'played',
     });
     if (moves.length > 1) countToday();
@@ -132,22 +134,27 @@ function Table({ g }: { g: Live }) {
   const commitRef = useRef(commit); commitRef.current = commit;
   useEffect(() => {
     if (!engineSide || paused) return;
-    const ac = new AbortController(), e = BOTS[g.level - 1].engine, history = { startFen: g.startFen, moves: g.moves }, began = performance.now();
+    const ac = new AbortController(), who = botById(g.level, g.rating), e = who.engine, history = { startFen: g.startFen, moves: g.moves }, began = performance.now();
     setError(false);
     (async () => {
       try {
         const legal = new Chess(end.fen).moves({ verbose: true }).map((m) => m.lan);
+        // In a fast game the bot has to keep an eye on its own clock.
+        const clockLeft = g.clock.length ? g.clock[g.clock.length - 1][turn] : Infinity;
+        const known = !g.startFen ? bookMove(who, g.moves) : undefined;
         let move: string | null;
-        if (e.kind === 'sample') {
+        if (known && legal.includes(known)) move = known;
+        else if (e.kind === 'sample') {
           const r = await engine.run({ fen: end.fen, history, limit: 'depth ' + e.depth, multipv: e.multipv, signal: ac.signal });
           if (r.cancelled) return;
-          move = sampleMove(e, r.lines, legal, turn);
+          move = sampleMove(e, r.lines, legal, turn, Math.random, (uci) => styleScore(end.fen, uci, who.style));
         } else {
-          const r = await engine.run({ fen: end.fen, history, limit: 'movetime ' + e.movetime, elo: e.kind === 'elo' ? e.elo : undefined, signal: ac.signal });
+          const flavour = who.style !== 'balanced';
+          const r = await engine.run({ fen: end.fen, history, limit: 'movetime ' + Math.round(Math.min(e.movetime, Math.max(50, clockLeft / 40))), elo: e.kind === 'elo' ? e.elo : undefined, multipv: flavour ? 4 : 1, signal: ac.signal });
           if (r.cancelled) return;
-          move = r.best;
+          move = r.best && styled(end.fen, r.lines, r.best, who.style, turn);
         }
-        const wait = Math.max(0, 550 + Math.random() * 500 - (performance.now() - began));
+        const wait = Math.max(0, Math.min(550 + Math.random() * 500, clockLeft / 60) - (performance.now() - began));
         await new Promise((r) => setTimeout(r, wait));
         if (!ac.signal.aborted && move) commitRef.current(move);
       } catch { if (!ac.signal.aborted) setError(true); }
@@ -171,7 +178,7 @@ function Table({ g }: { g: Live }) {
   };
   useEffect(() => { if (g.coach) line.slice(-3).forEach((n) => evaluate(n.fen)); }, [end.fen, g.coach]);
   const [hint, setHint] = useState<string | null>(null);
-  const showHint = async () => { setHint(end.fen); if (!evals[end.fen]) { asked.current.delete(end.fen); await evaluate(end.fen); } };
+  const showHint = async () => { if (hint !== end.fen) setGame({ help: (g.help ?? 0) + 1 }); setHint(end.fen); if (!evals[end.fen]) { asked.current.delete(end.fen); await evaluate(end.fen); } };
   const hintMove = hint === end.fen && at === g.moves.length && !over ? evals[end.fen]?.best : undefined;
   const arrows: Arrow[] = hintMove ? [{ from: hintMove.slice(0, 2), to: hintMove.slice(2, 4), kind: 'best' }] : [];
   // The latest move of yours, and the latest of the coach's.
@@ -193,7 +200,7 @@ function Table({ g }: { g: Live }) {
     const n = g.mode === 'pass' ? 1 : turn === g.you ? 2 : 1, moves = g.moves.slice(0, Math.max(0, g.moves.length - n));
     since.current = performance.now();
     setPly(moves.length);
-    setGame({ moves, clock: timed ? g.clock.slice(0, moves.length + 1) : [], spent: 0 });
+    setGame({ moves, clock: timed ? g.clock.slice(0, moves.length + 1) : [], spent: 0, help: g.mode === 'bot' ? (g.help ?? 0) + 1 : g.help });
   };
   const [asking, setAsking] = useState(false);
   const offerDraw = async () => {
@@ -214,6 +221,9 @@ function Table({ g }: { g: Live }) {
   useStepKeys(steps);
 
   const won = over ? (g.result === '1/2-1/2' ? null : (g.result === '1-0') === (g.you === 'w')) : undefined;
+  const { games } = useGames();
+  const pace = paceOf(g.tc), history = over && g.mode === 'bot' ? ratingHistory(games ?? [], pace) : [], mineNow = history.findIndex((h) => h.id === g.id);
+  const change = mineNow < 0 ? null : { now: history[mineNow].rating, by: history[mineNow].rating - (history[mineNow - 1]?.rating ?? 800) };
   const mood: Mood = over ? (won === null ? 'calm' : won ? 'sad' : 'glad') : engineSide ? 'think' : 'calm';
   const opening = useMemo(() => { if (!openings) return; for (let i = Math.min(at, 36); i > 0; i--) { const h = openings[epd(line[i].fen)]; if (h) return h; } }, [openings, line, at]);
   const bar = (c: Color) => {
@@ -227,7 +237,7 @@ function Table({ g }: { g: Live }) {
     );
   };
   const review = () => { reviewing.set({ id: g.id, ply: 0 }); go('review'); };
-  const rematch = () => { startGame({ mode: g.mode, coach: g.coach, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc, names: g.names && { w: g.names.b, b: g.names.w } }); };
+  const rematch = () => { startGame({ mode: g.mode, coach: g.coach, rating: g.rating, level: g.level, you: g.mode === 'pass' ? 'w' : g.you === 'w' ? 'b' : 'w', tc: g.tc, names: g.names && { w: g.names.b, b: g.names.w } }); };
 
   const moves = (
     <div className="stack fill">
@@ -312,6 +322,7 @@ function Table({ g }: { g: Live }) {
         title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${sideName(g, g.result === '1-0' ? 'w' : 'b')} wins` : won ? 'You won' : `${opponentName(g)} won`}>
         <div className="ending-art">{bot ? <BotFace bot={g.coach ? BOTS[3] : bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
         <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {Math.ceil(g.moves.length / 2)} moves</p>
+        {bot && !g.startFen && g.moves.length > 1 && <p className="ratechange num">{change ? <>{pace} rating <b>{change.now}</b> <em className={change.by >= 0 ? 'up' : 'down'}>{change.by >= 0 ? '+' : '−'}{Math.abs(change.by)}</em></> : g.help ? 'Not rated: you used a hint or take-back.' : ''}</p>}
         {bot && <p className="quote">“{g.coach ? (won ? 'Well played. Let’s look at what you did right.' : 'Good game. Let’s review it and find one thing to improve.') : won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}
         <div className="dialog-acts col"><button className="btn primary big" onClick={review} disabled={g.moves.length < 2}><Icon name="insights" />Review game</button><div className="two"><button className="btn" onClick={rematch}>Rematch</button><button className="btn" onClick={() => go('play')}>New opponent</button></div></div>
       </Dialog>

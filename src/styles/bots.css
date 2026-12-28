@@ -1,0 +1,35 @@
+/* Crowns, custom engine, time control */
+.crowns { position: absolute; top: 4px; left: 0; right: 0; font-style: normal; font-size: 12px; line-height: 1; letter-spacing: 1px; color: #e8b13c; }
+.avatar { border-radius: var(--r-md); } .bot-face.chip { display: grid; place-items: center; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); }
+.botpick .bot b { max-width: 100%; overflow-wrap: anywhere; font-size: var(--text-sm); } .botpick .bots .bot small { display: block; color: var(--ink-2); }
+.botpick .chosen em { font-style: normal; font-weight: 700; color: var(--accent-ink); margin-right: 4px; }
+.enginerange { display: grid; gap: 4px; padding: var(--sp-3); background: var(--surface); border-radius: var(--r-lg); font-weight: 650; } .enginerange input { width: 100%; min-height: 36px; accent-color: var(--accent); }
+.setup-row { display: grid; gap: var(--sp-4); }
+.timebtn { justify-content: center; gap: 8px; min-height: 48px; font-size: var(--text-lg); font-weight: 700; } .timebtn .icon:first-child { color: #ffcf5c; }
+.tcline { display: grid; gap: 6px; } .tcline > span { font-weight: 650; }
+.tcgroup { display: grid; gap: 8px; margin-bottom: var(--sp-4); } .tcgroup h3, .tccustom h3 { display: flex; align-items: center; gap: 6px; font-size: 16px; } .tcgroup > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tcgroup button { min-height: 48px; border-radius: var(--r-md); background: var(--raised); font-weight: 700; } .tcgroup [aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.tccustom { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); } .tccustom h3, .tccustom .btn { grid-column: 1 / -1; } .tccustom .field { display: grid; gap: 4px; align-content: end; font-size: var(--text-sm); }
+.tccustom input { width: 100%; min-height: 44px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--sunken); color: inherit; font: inherit; }
+.ratechange { text-align: center; color: var(--ink-2); } .ratechange b { color: var(--ink); font-size: var(--text-lg); } .ratechange em { font-style: normal; font-weight: 700; }
+
+/* Puzzle score and profile */
+.ptiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); } .ptiles li { display: grid; justify-items: center; gap: 2px; padding: var(--sp-3) 4px; background: var(--surface); border-radius: var(--r-lg); text-align: center; } .ptiles .icon { color: var(--accent-ink); } .ptiles b { font-size: 20px; } .ptiles span { font-size: var(--text-xs); color: var(--ink-2); }
+.themebars { display: grid; gap: 4px; } .themebars button { width: 100%; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 44px; align-items: center; gap: 10px; min-height: 40px; text-align: left; } .themebars b { text-align: right; }
+.recent li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 44px 40px; gap: 8px; align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); } .recent .ok .icon { color: #6fc98f; } .recent .no .icon { color: #e06c6c; } .recent b { text-align: right; } .recent small { text-align: right; color: var(--ink-2); }
+.gain { display: inline-block; font-weight: 750; color: #e8b13c; }
+
+/* Path scenery */
+.puzzles-trail.zone-meadow { --stone: #3f7d52; --stone-edge: #25503a; background: linear-gradient(#1f3a2b, #15241c); }
+.puzzles-trail.zone-desert { --stone: #a5672f; --stone-edge: #67401d; background: linear-gradient(#4a321c, #2a1d12); }
+.puzzles-trail.zone-ocean { --stone: #2f6f94; --stone-edge: #1b4560; background: linear-gradient(#143448, #0f1e2b); }
+.puzzles-trail.zone-ice { --stone: #6c8fb3; --stone-edge: #435d7a; background: linear-gradient(#34495f, #1c2734); }
+.puzzles-trail.zone-ember { --stone: #7d2538; --stone-edge: #4d1523; background: linear-gradient(#3a1820, #251217); }
+.puzzles-trail.zone-night { --stone: #584a8f; --stone-edge: #362d5c; background: linear-gradient(#211c3d, #141126); }
+.trail-zone { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); background: rgb(0 0 0 / .25); font-weight: 700; }
+.trail-zone span { display: flex; align-items: center; gap: 4px; }
+
+@media (max-width: 820px) and (min-height: 501px) {
+  .botpick .setup-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); }
+  .botpick .sides { grid-template-columns: repeat(3, 48px); gap: 4px; } .botpick .sides label > span { font-size: 0; padding: 0; } .botpick .sidepic { font-size: 16px; }
+}

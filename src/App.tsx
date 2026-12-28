@@ -1,38 +1,43 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Loading } from './components/States';
 import { Dialog } from './components/Dialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAnnouncements } from './lib/awards';
 import { Welcome } from './components/Welcome';
-import { Editor } from './screens/Editor';
-import { Explorer } from './screens/Explorer';
-import { Licences } from './screens/Licences';
-import { Progress } from './screens/Progress';
 import { Icon } from './components/Icon';
 import { go, useRoute, type Route } from './lib/route';
 import { settings, SPEED_MS } from './lib/state';
-import { Analysis } from './screens/Analysis';
-import { Coaches } from './screens/Coaches';
 import { Daily } from './screens/Daily';
 import { PlayCoach } from './screens/PlayCoach';
-import { Drill } from './screens/Drill';
-import { Friend } from './screens/Friend';
 import { Home } from './screens/Home';
-import { Insights } from './screens/Insights';
-import { Leaders } from './screens/Leaders';
 import { Endgames, Learn } from './screens/Learn';
-import { Lesson } from './screens/Lesson';
-import { Library } from './screens/Library';
 import { LiveGame } from './screens/LiveGame';
 import { PlaySetup } from './screens/PlaySetup';
-import { Preferences } from './screens/Preferences';
 import { PuzzleHub } from './screens/PuzzleHub';
 import { Puzzles } from './screens/Puzzles';
-import { Battle, Rush } from './screens/Race';
-import { Review } from './screens/Review';
 
-const SCREENS: Record<Route, () => React.ReactNode> = { home: Home, play: PlaySetup, game: LiveGame, daily: Daily, playcoach: PlayCoach, analysis: Analysis, review: Review, puzzles: PuzzleHub, solve: Puzzles, rush: Rush, battle: Battle, leaders: Leaders, learn: Learn, lesson: Lesson, endgames: Endgames, drill: Drill, coaches: Coaches, insights: Insights, library: Library, friend: Friend, preferences: Preferences, editor: Editor, explorer: Explorer, progress: Progress, licences: Licences };
+// Screens opened less often are loaded when first needed.
+const Editor = lazy(() => import('./screens/Editor').then((m) => ({ default: m.Editor })));
+const Explorer = lazy(() => import('./screens/Explorer').then((m) => ({ default: m.Explorer })));
+const Licences = lazy(() => import('./screens/Licences').then((m) => ({ default: m.Licences })));
+const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })));
+const Coaches = lazy(() => import('./screens/Coaches').then((m) => ({ default: m.Coaches })));
+const Insights = lazy(() => import('./screens/Insights').then((m) => ({ default: m.Insights })));
+const Leaders = lazy(() => import('./screens/Leaders').then((m) => ({ default: m.Leaders })));
+const Library = lazy(() => import('./screens/Library').then((m) => ({ default: m.Library })));
+const Review = lazy(() => import('./screens/Review').then((m) => ({ default: m.Review })));
+const Preferences = lazy(() => import('./screens/Preferences').then((m) => ({ default: m.Preferences })));
+const Lesson = lazy(() => import('./screens/Lesson').then((m) => ({ default: m.Lesson })));
+const Drill = lazy(() => import('./screens/Drill').then((m) => ({ default: m.Drill })));
+const Friend = lazy(() => import('./screens/Friend').then((m) => ({ default: m.Friend })));
+const Analysis = lazy(() => import('./screens/Analysis').then((m) => ({ default: m.Analysis })));
+const PuzzleStats = lazy(() => import('./screens/PuzzleStats').then((m) => ({ default: m.PuzzleStats })));
+const Battle = lazy(() => import('./screens/Race').then((m) => ({ default: m.Battle })));
+const Rush = lazy(() => import('./screens/Race').then((m) => ({ default: m.Rush })));
+
+const SCREENS: Record<Route, React.ComponentType> = { home: Home, play: PlaySetup, game: LiveGame, daily: Daily, playcoach: PlayCoach, analysis: Analysis, review: Review, puzzles: PuzzleHub, solve: Puzzles, rush: Rush, battle: Battle, leaders: Leaders, learn: Learn, lesson: Lesson, endgames: Endgames, drill: Drill, coaches: Coaches, insights: Insights, library: Library, friend: Friend, preferences: Preferences, editor: Editor, explorer: Explorer, progress: Progress, puzzlestats: PuzzleStats, licences: Licences };
 const NAV: { to: Route; name: string; icon: string; also?: Route[] }[] = [
-  { to: 'home', name: 'Home', icon: 'home' }, { to: 'play', name: 'Play', icon: 'play', also: ['game', 'playcoach'] }, { to: 'puzzles', name: 'Puzzles', icon: 'puzzle', also: ['solve', 'daily', 'rush', 'battle', 'leaders'] }, { to: 'learn', name: 'Learn', icon: 'learn', also: ['lesson', 'endgames', 'drill', 'coaches'] },
+  { to: 'home', name: 'Home', icon: 'home' }, { to: 'play', name: 'Play', icon: 'play', also: ['game', 'playcoach'] }, { to: 'puzzles', name: 'Puzzles', icon: 'puzzle', also: ['solve', 'daily', 'rush', 'battle', 'leaders', 'puzzlestats'] }, { to: 'learn', name: 'Learn', icon: 'learn', also: ['lesson', 'endgames', 'drill', 'coaches'] },
   { to: 'analysis', name: 'Analyse', icon: 'analyse', also: ['editor', 'explorer'] }, { to: 'library', name: 'Library', icon: 'library', also: ['review'] }, { to: 'insights', name: 'Stats', icon: 'insights' }, { to: 'progress', name: 'Progress', icon: 'trophy' }, { to: 'friend', name: 'Friend', icon: 'friend' }, { to: 'preferences', name: 'Settings', icon: 'settings', also: ['licences'] },
 ];
 /** The phone bar holds what you do most; the rest sits behind More. */
@@ -62,7 +67,7 @@ export function App() {
     <div className={`app route-${route}`}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); const m = document.getElementById('main'); if (m) { m.tabIndex = -1; m.focus(); } }}>Skip to the board</a>
       <nav className="side" aria-label="Main"><a className="logo" href="#home" aria-label="Xhess home"><Logo /><span>Xhess</span></a>{NAV.map(item)}</nav>
-      <ErrorBoundary key={route}><Screen /></ErrorBoundary>
+      <ErrorBoundary key={route}><Suspense fallback={<main className="page center" id="main"><Loading text="Loading" /></main>}><Screen /></Suspense></ErrorBoundary>
       {route === 'home' && <Welcome />}
       <div className="toast-zone" role="status">{fresh.length > 0 && <button className="toast" onClick={() => { dismiss(); go('progress'); }}><Icon name="trophy" size={28} /><span><b>{fresh.length === 1 ? fresh[0].name : `${fresh.length} achievements earned`}</b><small>{fresh.length === 1 ? fresh[0].note : 'Tap to see them'}</small></span></button>}</div>
       <nav className="foot" aria-label="Main">{FOOT.map((id) => { const n = NAV.find((x) => x.to === id)!; return item(n); })}<button aria-haspopup="dialog" aria-current={MORE.some((id) => isOn(NAV.find((x) => x.to === id) ?? { to: id, name: '', icon: '' })) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" size={24} /><span>More</span></button></nav>

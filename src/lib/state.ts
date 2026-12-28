@@ -5,6 +5,8 @@ import { useLibrary } from './db';
 import { createStore } from './store';
 import { mainTheme, THEMES } from './themes';
 import { newTree, treeFromMoves } from './tree';
+import { isBotId } from './bots';
+import type { Attempt } from './scoring';
 
 /* ---------- Settings ---------- */
 export type BoardTheme = 'walnut' | 'rosewood' | 'stone' | 'club' | 'sage';
@@ -32,6 +34,8 @@ export interface LiveGame {
   id: string; mode: 'bot' | 'pass'; level: number; you: Color; tc: string;
   /** The coach comments as you play. */
   coach?: boolean;
+  /** Strength of a bot whose level can be chosen, and how much help you have had. */
+  rating?: number; help?: number;
   /** Who is playing each side in pass and play. */
   names?: { w: string; b: string };
   startFen?: string; moves: string[];
@@ -44,7 +48,7 @@ export interface LiveGame {
 /** A saved game is only picked up again if every move in it still plays. */
 const playable = ({ game: g }: { game: LiveGame | null }) => {
   if (g === null) return true;
-  if (!Array.isArray(g.moves) || !Array.isArray(g.clock) || !(g.level >= 1 && g.level <= 8)) return false;
+  if (!Array.isArray(g.moves) || !Array.isArray(g.clock) || !isBotId(g.level)) return false;
   treeFromMoves(g.moves, g.startFen); // throws on a broken game, which restore treats as damaged
   return true;
 };
@@ -102,6 +106,6 @@ export const analysis = createStore<AnalysisState>('xhess.analysis', {
 }, (a) => !!a.tree.nodes[a.tree.root] && !!a.tree.nodes[a.current]);
 
 /* ---------- Puzzles ---------- */
-export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Rating after each rated puzzle, with when. */ history: [number, number][]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]> }>('xhess.puzzles', {
-  rating: 1200, streak: 0, best: 0, done: [], log: [], history: [], themes: {},
+export const puzzleStats = createStore<{ rating: number; streak: number; best: number; done: string[]; log: boolean[]; /** Rating after each rated puzzle, with when. */ history: [number, number][]; /** Solved first time, and tried, per theme. */ themes: Record<string, [number, number]>; points: number; solved: number; tried: number; /** Total time spent on rated puzzles. */ ms: number; recent: Attempt[] }>('xhess.puzzles', {
+  rating: 1200, streak: 0, best: 0, done: [], log: [], history: [], themes: {}, points: 0, solved: 0, tried: 0, ms: 0, recent: [],
 });

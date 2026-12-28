@@ -3,7 +3,7 @@ import { Board } from '../components/Board';
 import { BotFace } from '../components/BotFace';
 import { Icon } from '../components/Icon';
 import { Piece, PIECE_NAME } from '../components/pieces';
-import { BOTS } from '../lib/bots';
+import { BOTS, GROUPS } from '../lib/bots';
 import { completeFen, fenProblem, possibleCastling, squareName, toCells, toPlacement } from '../lib/fen';
 import { go } from '../lib/route';
 import { analysis, settings, startGame } from '../lib/state';
@@ -75,7 +75,7 @@ export function Editor() {
           <button className="btn primary big" disabled={!!problem} onClick={analyse}><Icon name="analyse" />Analyse this position</button>
           <div className="playfrom">
             <span className="tile-art"><BotFace bot={BOTS[level - 1]} size={44} /></span>
-            <label className="select"><span className="sr">Opponent</span><select value={level} onChange={(e) => setLevel(Number(e.target.value))}>{BOTS.map((b) => <option key={b.level} value={b.level}>{b.name}, {b.title.toLowerCase()}</option>)}</select><Icon name="down" size={18} /></label>
+            <label className="select"><span className="sr">Opponent</span><select value={level} onChange={(e) => setLevel(Number(e.target.value))}>{GROUPS.map((g) => <optgroup key={g} label={g}>{BOTS.filter((b) => b.group === g).map((b) => <option key={b.level} value={b.level}>{b.name}, {b.rating}</option>)}</optgroup>)}</select><Icon name="down" size={18} /></label>
             <button className="btn" disabled={!!problem} onClick={playIt}>Play from here</button>
           </div>
           <p className="hint-text">You play the side to move. Games from a set-up position don’t count towards your rating.</p>

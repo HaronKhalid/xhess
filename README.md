@@ -1,6 +1,6 @@
 # Xhess
 
-**Free, unlimited chess in your browser.** Play eight bots, analyse with Stockfish, review your games with a coach, solve puzzles and learn. No account, no server, no tracking: everything runs on your own device.
+**Free, unlimited chess in your browser.** Play 47 characters, analyse with Stockfish, review your games with a coach, solve puzzles and learn. No account, no server, no tracking: everything runs on your own device.
 
 ### ▶ [Play it at haronkhalid.github.io/xhess](https://haronkhalid.github.io/xhess/)
 
@@ -36,14 +36,14 @@
 
 | Area | What you get |
 | --- | --- |
-| **Play** | Eight bots from first-timer to full Stockfish, clocks with increment, take-back, hints, a coach who comments as you play |
+| **Play** | 47 characters from first-timer to full Stockfish, bullet to classical or your own clock, take-back, hints, a coach who comments as you play |
 | **Friends on one device** | Pass and play with named, saved opponents and a head-to-head score |
 | **Analyse** | Three engine lines, evaluation bar, variations, full game report from any line |
 | **Review** | Every move labelled, accuracy for both sides, evaluation graph, retry your mistakes |
 | **Openings** | Explorer over the named openings, with your own results on each move |
 | **Set up** | Board editor with FEN in and out; analyse it or play from it |
 | **PGN** | Import files with many games, variations and comments; export one game or your library |
-| **Puzzles** | 4,300 rated puzzles by theme, daily puzzle, rush, battles against bots |
+| **Puzzles** | 11,000 rated puzzles by theme, points, streaks and a puzzle profile, daily puzzle, rush, battles against bots |
 | **Learn** | 30 lessons and endgame exercises |
 | **Voice** | Welcome by name, lessons and endgames read aloud, a talking coach; mute any time |
 | **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
@@ -135,22 +135,33 @@ The board never freezes because the search runs off the main thread. **Rules are
 | Coach while you play | depth 12 |
 | Draw offers | depth 10 |
 
-### The eight bots
+### The bots
 
-A weak bot that simply searches less still plays strangely, so levels are built in three ways:
+There are 47 characters rated from 150 to 3000, plus **Echo**, who plays at your own rating, and an **Engine** whose strength you set with a slider. A weak bot that simply searches less still plays strangely, so strength is built in three ways:
 
-| Level | Name | Approx. strength | How it chooses a move |
-| :---: | --- | --- | --- |
-| 1 | Pip | New to chess | Depth 3, samples from 12 candidates, 22% completely random |
-| 2 | Juno | Knows the basics | Depth 5, samples from 9, 9% random |
-| 3 | Moss | Steady beginner | Depth 8, samples from 6, 2% random |
-| 4 | Bram | 1400 | Stockfish `UCI_Elo` limiter, 0.2 s |
-| 5 | Odette | 1750 | `UCI_Elo`, 0.3 s |
-| 6 | Ravi | 2100 | `UCI_Elo`, 0.45 s |
-| 7 | Ilse | 2500 | `UCI_Elo`, 0.7 s |
-| 8 | Zero | Full strength | No limit, 1.2 s |
+| Rating | How it chooses a move |
+| --- | --- |
+| Under 1320 | Shallow search, samples from several candidates and sometimes plays a random move |
+| 1320 to 2899 | Stockfish's `UCI_Elo` limiter, with more time as the rating rises |
+| 2900 and up | No limit |
 
-"Sampling" means: the better a candidate move, the more likely it is picked, so mistakes look human. The strengths are estimates, not measured ratings.
+"Sampling" means: the better a candidate move, the more likely it is picked, so mistakes look human.
+
+**Personality** changes the moves, not just the talk. A bot may favour attacks, trades, pawn pushes, knights, bishops, the early queen, checks or king safety, and many follow their own openings. Stronger bots only take the move they like when it is about as good as the engine's first choice. The ratings are estimates, not measured.
+
+Winning earns up to three crowns: three without help, fewer with hints or take-backs. A game with help does not change your rating.
+
+## Time controls and scoring
+
+| Pace | Presets (minutes + seconds per move) |
+| --- | --- |
+| Bullet | 1+0, 1+1, 2+1 |
+| Blitz | 3+0, 3+2, 5+0, 5+3 |
+| Rapid | 10+0, 10+5, 15+10, 30+0 |
+| Classical | 60+0, 90+30 |
+| Custom | 0.25 to 180 minutes, 0 to 60 seconds |
+
+Each pace has its own game rating. Rated puzzles move a separate puzzle rating (faster for your first 20), and earn points for difficulty, streak and speed. A hint halves the points and gives no rating gain.
 
 ### How game review works
 

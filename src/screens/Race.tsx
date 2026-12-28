@@ -37,7 +37,7 @@ export function Battle() {
   return (
     <main className="page" id="main">
       <h1>Puzzle battle</h1><p className="lead">You and a bot solve puzzles for three minutes. Three misses and you’re out. The most solved wins.</p>
-      <fieldset className="bots eight"><legend className="sr">Opponent</legend>{BOTS.map((b) => <label key={b.level}><input type="radio" name="bot" checked={level === b.level} onChange={() => choice.set({ level: b.level })} /><span className="bot"><BotFace bot={b} size={64} mood="glad" /><b>{b.name}</b><small className="num">{won(b.level) ? `Beaten ${won(b.level)}×` : b.title}</small></span></label>)}</fieldset>
+      <fieldset className="bots eight"><legend className="sr">Opponent</legend>{BOTS.slice(0, 8).map((b) => <label key={b.level}><input type="radio" name="bot" checked={level === b.level} onChange={() => choice.set({ level: b.level })} /><span className="bot"><BotFace bot={b} size={64} mood="glad" /><b>{b.name}</b><small className="num">{won(b.level) ? `Beaten ${won(b.level)}×` : b.title}</small></span></label>)}</fieldset>
       <div className="row-acts"><button className="btn primary" onClick={() => setOn(1)}><Icon name="swords" />Battle {bot.name}</button></div>
       <p className="hint-text">The bot’s pace and mistakes are simulated from its level. Battles against other people need a server.</p>
     </main>
