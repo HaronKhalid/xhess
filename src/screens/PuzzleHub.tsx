@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Path, type Step } from '../components/Path';
 import { Icon } from '../components/Icon';
 import { Piece } from '../components/pieces';
@@ -14,12 +14,21 @@ export function PuzzleHub() {
   const p = puzzleStats.use(), { runs } = training.use(), { data } = usePuzzles(), look = settings.use();
   const wins = runs.filter((r) => r.mode === 'battle' && r.score > (r.botScore ?? 0)).length, best = Math.max(bestOf(runs, '3'), bestOf(runs, '5'), bestOf(runs, 'survival'));
   const { level, into } = puzzleLevel(p.done.length), box = useRef<HTMLDivElement>(null);
-  const top = level + 4, bottom = Math.max(1, level - 3);
+  const top = level + 14, bottom = Math.max(1, level - 3);
   const steps: Step[] = Array.from({ length: top - bottom + 1 }, (_, i) => top - i).map((n) => ({
-    key: 'l' + n, mark: n === level ? <Piece type="p" color="w" set={look.pieces} style={look.style} /> : n,
+    key: 'l' + n, zone: zoneOf(n).id, top: n % ZONE_SIZE === 0, mark: n === level ? <Piece type="p" color="w" set={look.pieces} style={look.style} /> : n,
     state: n < level ? 'done' : n === level ? 'now' : 'todo', flag: n === level ? `Level ${level}` : (n - 1) % ZONE_SIZE === 0 ? zoneOf(n).name : undefined, onClick: n === level ? () => go('solve') : undefined,
   }));
-  useEffect(() => { const b = box.current, c = b?.querySelector<HTMLElement>('.now'); if (b && c) b.scrollTop = c.offsetTop - b.clientHeight / 2 + c.clientHeight / 2; }, [level]);
+  // Keep the current level in view, also when the window changes size.
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!b) return;
+    const centre = () => { const c = b.querySelector<HTMLElement>('.now'); if (c) b.scrollTop = c.offsetTop - b.clientHeight * 0.6; };
+    centre();
+    const watch = new ResizeObserver(centre);
+    watch.observe(b);
+    return () => watch.disconnect();
+  }, [level]);
   return (
     <main className="page journey" id="main">
       <header className="page-head"><h1>Puzzles</h1><button className="btn" onClick={() => go('puzzlestats')}><Icon name="insights" /><span className="num">Rated {p.rating}</span></button></header>

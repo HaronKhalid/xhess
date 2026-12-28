@@ -6,6 +6,7 @@ import { LearnBar, Tile } from '../components/Train';
 import { BOTS } from '../lib/bots';
 import { COURSES, DRILLS } from '../lib/lessons';
 import { go } from '../lib/route';
+import { zoneAt } from '../lib/zones';
 import { training, usePlan } from '../lib/training';
 
 export function Learn() {
@@ -16,11 +17,11 @@ export function Learn() {
       <header className="page-head"><h1>Learn</h1></header>
       <div className="journey-grid">
         <section className="trail learn-trail" aria-label="Your lesson path">
-          <div className="trail-scroll" ref={box}>{COURSES.map((c) => {
+          <div className="trail-scroll" ref={box}>{COURSES.map((c, ci) => {
             const n = c.lessons.filter((l) => t.lessons.includes(l.id)).length;
-            const steps: Step[] = c.lessons.map((l, i) => ({ key: l.id, mark: i + 1, name: l.name, state: t.lessons.includes(l.id) ? 'done' : l.id === lesson?.id ? 'now' : 'todo', flag: l.id === lesson?.id ? 'Next' : undefined, onClick: () => go('lesson', l.id) }));
+            const steps: Step[] = c.lessons.map((l, i) => ({ key: l.id, zone: zoneAt(ci).id, mark: i + 1, name: l.name, state: t.lessons.includes(l.id) ? 'done' : l.id === lesson?.id ? 'now' : 'todo', flag: l.id === lesson?.id ? 'Next' : undefined, onClick: () => go('lesson', l.id) }));
             return (
-              <section key={c.id} className="unit" aria-labelledby={`c-${c.id}`}>
+              <section key={c.id} className={`unit zone-${zoneAt(ci).id}`} aria-labelledby={`c-${c.id}`}>
                 <header><BotFace bot={BOTS[c.coach - 1]} size={52} /><div><h2 id={`c-${c.id}`}>{c.name}</h2><small>{c.note}</small></div><span className="num">{n}/{c.lessons.length}</span></header>
                 <Path steps={steps} label={c.name} />
                 {c.theme && <button className="btn" onClick={() => go('solve', c.theme)}><Icon name="target" />Practise with puzzles</button>}

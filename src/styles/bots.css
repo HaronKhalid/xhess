@@ -19,13 +19,6 @@
 .recent li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 44px 40px; gap: 8px; align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); } .recent .ok .icon { color: #6fc98f; } .recent .no .icon { color: #e06c6c; } .recent b { text-align: right; } .recent small { text-align: right; color: var(--ink-2); }
 .gain { display: inline-block; font-weight: 750; color: #e8b13c; }
 
-/* Path scenery */
-.puzzles-trail.zone-meadow { --stone: #3f7d52; --stone-edge: #25503a; background: linear-gradient(#1f3a2b, #15241c); }
-.puzzles-trail.zone-desert { --stone: #a5672f; --stone-edge: #67401d; background: linear-gradient(#4a321c, #2a1d12); }
-.puzzles-trail.zone-ocean { --stone: #2f6f94; --stone-edge: #1b4560; background: linear-gradient(#143448, #0f1e2b); }
-.puzzles-trail.zone-ice { --stone: #6c8fb3; --stone-edge: #435d7a; background: linear-gradient(#34495f, #1c2734); }
-.puzzles-trail.zone-ember { --stone: #7d2538; --stone-edge: #4d1523; background: linear-gradient(#3a1820, #251217); }
-.puzzles-trail.zone-night { --stone: #584a8f; --stone-edge: #362d5c; background: linear-gradient(#211c3d, #141126); }
 .trail-zone { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); background: rgb(0 0 0 / .25); font-weight: 700; }
 .trail-zone span { display: flex; align-items: center; gap: 4px; }
 
