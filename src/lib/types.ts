@@ -78,6 +78,8 @@ export interface GameRecord {
   /** Labels and accuracies worked out from `evals`, stored because replaying a whole game is slow. */
   review?: Omit<GameReview, 'evals'>;
   source?: 'played' | 'imported' | 'classic';
+  /** Ratings written in an imported game, by side. */
+  elo?: { w?: number; b?: number };
 }
 
 export interface Puzzle {

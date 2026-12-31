@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.haronkhalid.xhess",
+  "appName": "Xhess",
+  "webDir": "dist",
+  "backgroundColor": "#18191b",
+  "plugins": {
+    "SystemBars": { "style": "DARK" }
+  }
+}

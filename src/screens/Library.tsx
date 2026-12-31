@@ -4,8 +4,9 @@ import { GameRow, outcomeFor, reviewOf } from '../components/GameRow';
 import { Icon } from '../components/Icon';
 import { Empty, LoadError } from '../components/States';
 import { download } from '../lib/download';
-import { gameToPgn, movesOf, parsePgn, splitGames } from '../lib/pgn';
+import { detailsOf, gameToPgn, movesOf, parsePgn, splitGames } from '../lib/pgn';
 import { shownName } from '../lib/profile';
+import { sideOf } from '../lib/rating';
 import { go } from '../lib/route';
 import { saveGame, useLibrary } from '../lib/db';
 import { reviewing, useGames, useOpenings } from '../lib/state';
@@ -52,8 +53,11 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
       try {
         const { headers: h, tree, result } = parsePgn(p), moves = movesOf(tree);
         const d = /^(\d{4})\.(\d\d)\.(\d\d)$/.exec(h.Date || ''), id = 'i' + Date.now().toString(36) + n;
-        const tc = /^(\d+)(?:\+(\d+))?$/.exec(h.TimeControl || '');
-        saveGame({ id, date: d ? new Date(+d[1], +d[2] - 1, +d[3]).getTime() : Date.now(), white: me === 'w' ? 'You' : h.White || 'White', black: me === 'b' ? 'You' : h.Black || 'Black', you: me || undefined, timeControl: tc ? `${+tc[1] / 60}+${tc[2] || 0}` : 'none', result, reason: 'agreement', moves, startFen: h.FEN, source: 'imported' });
+        const white = h.White || (me === 'w' ? 'You' : 'White'), black = h.Black || (me === 'b' ? 'You' : 'Black');
+        // Your own name marks your side, whatever was picked below.
+        const named = sideOf({ white, black, source: 'imported' } as GameRecord);
+        const you = named ?? (me || undefined);
+        saveGame({ id, date: d ? new Date(+d[1], +d[2] - 1, +d[3]).getTime() : Date.now(), white: named === 'w' ? 'You' : white, black: named === 'b' ? 'You' : black, you, ...detailsOf(h), result, reason: 'agreement', moves, startFen: h.FEN, source: 'imported' });
         first ||= id; n++;
       } catch (e) { if (parts.length === 1) { setErr((e as Error).message); return; } }
     }
@@ -66,6 +70,7 @@ function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <label className="field" htmlFor="lib-pgn"><span>Paste one or more PGN games</span><textarea id="lib-pgn" rows={7} value={text} spellCheck={false} aria-invalid={!!err} aria-describedby="lib-err" placeholder={'[White "You"]\n[Black "Moss"]\n\n1. e4 e5 2. Nf3 Nc6'} onChange={(e) => { setText(e.target.value); setErr(''); }} /></label>
       <p id="lib-err" className="field-error" role="alert">{err}</p>
       <fieldset className="choice"><legend>Did you play in it?</legend><div className="seg">{([['', 'No'], ['w', 'As White'], ['b', 'As Black']] as const).map(([v, n]) => <label key={v}><input type="radio" name="imp-me" checked={me === v} onChange={() => setMe(v)} /><span>{n}</span></label>)}</div></fieldset>
+      <p className="hint-text">A game with your name from Settings is yours, and counts toward your rating.</p>
       <div className="dialog-acts"><label className="btn filebtn">Open a file<input id="lib-file" type="file" accept=".pgn,.txt" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const t = await f.text(); setText(t.slice(0, 20000)); add(t.slice(0, 2_000_000)); } e.target.value = ''; }} /></label><button className="btn primary" onClick={() => add(text)}>Import</button></div>
     </Dialog>
   );

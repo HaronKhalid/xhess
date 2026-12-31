@@ -10,6 +10,7 @@ import { dayKey } from '../lib/training';
 import { PER_LEVEL, puzzleLevel } from '../lib/progress';
 import { LearnBar, Recommended } from '../components/Train';
 import { botById } from '../lib/bots';
+import { profile } from '../lib/profile';
 import { go, type Route } from '../lib/route';
 import { live, puzzleStats, startGame, useGames } from '../lib/state';
 import { treeFromMoves, mainline, newTree } from '../lib/tree';
@@ -28,12 +29,13 @@ export function Home() {
   const last = games?.find((x) => x.you);
   const acts: { icon: string; name: string; note: string; to: Route; run?: () => void }[] = [
     { icon: 'play', name: 'Play the computer', note: 'Dozens of characters, from first-timer to full engine', to: 'play' },
-    { icon: 'swap', name: 'Pass and play', note: 'Two people, one screen', to: 'game', run: () => startGame({ mode: 'pass', level: 1, you: 'w', tc: 'none' }) },
+    { icon: 'swap', name: 'Pass and play', note: 'Two people, one screen', to: 'game', run: () => startGame({ mode: 'pass', level: 1, you: 'w', tc: 'none', names: { w: profile.get().name.trim(), b: '' } }) },
     { icon: 'analyse', name: 'Analyse a position', note: 'Set up a line or paste a PGN', to: 'analysis', run: () => analysis.set({ tree: newTree(), current: 'n0', labels: {}, headers: {}, title: 'New analysis', result: '*' }) },
     { icon: 'puzzle', name: 'Solve puzzles', note: `Rated ${p.rating}, ${p.streak ? `${p.streak} in a row` : 'start a new streak'}`, to: 'puzzles' },
   ];
   return (
     <main className="page home" id="main">
+      <StatTiles />
       <section className="hero">
         <button className="hero-board" onClick={() => go(g ? 'game' : 'play')} aria-label={on ? 'Continue your game' : 'Open the board'}>
           <Board fen={end?.fen ?? newTree().nodes.n0.fen} lastMove={end?.uci} orientation={g?.you ?? 'w'} coords={false} />
@@ -54,7 +56,6 @@ export function Home() {
         <button className="btn" onClick={() => go('solve')}>Solve</button>
       </section>
       <button className="daily-card" onClick={() => go('daily')}><Icon name="target" size={28} /><span><b>Daily puzzle</b><small>{solvedToday ? 'Solved today' : 'A new one every day'}</small></span><em className="num"><Icon name="flame" size={18} />{dailyStreak()}</em></button>
-      <StatTiles />
       <button className="daily-card" onClick={() => go('progress')}><Icon name="trophy" size={28} /><span><b>Your progress</b><small>Activity, ratings and achievements</small></span><Icon name="next" size={18} /></button>
       <LearnBar />
       <Recommended />

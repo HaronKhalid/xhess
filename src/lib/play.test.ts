@@ -28,3 +28,20 @@ describe('coach', () => {
     expect(onMine('e5', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 2)).toContain('e5');
   });
 });
+
+describe('ratings from people and imported games', () => {
+  const g = (id: string, white: string, black: string, extra = {}) => ({ id, date: Number(id), white, black, moves: ['e2e4', 'a7a6', `m${id}`], result: '1-0' as const, timeControl: '10+0', reason: 'checkmate', source: 'played' as const, ...extra });
+  const rate = (games: Parameters<typeof ratingHistory>[0], name = 'Dan') => ratingHistory(games, undefined, name).map((p) => p.rating);
+  it('counts pass and play for the side with your name', () => {
+    expect(rate([g('1', 'dan', 'Sam')])).toEqual([832]);
+    expect(rate([g('1', 'Sam', 'Dan')])).toEqual([768]);
+    expect(rate([g('1', 'Sam', 'Ali')])).toEqual([]);
+    expect(rate([g('1', 'White', 'Black')], '')).toEqual([]);
+  });
+  it('counts an imported game by name, once, and uses the ratings in it', () => {
+    const one = g('1', 'Dan', 'Sam', { source: 'imported', elo: { b: 1600 } });
+    expect(rate([one])[0]).toBeGreaterThan(850);
+    expect(rate([one, { ...one, id: '2', date: 2 }])).toHaveLength(1);
+    expect(rate([g('1', 'Magnus', 'Sam', { source: 'imported', you: 'w' })])).toEqual([]);
+  });
+});

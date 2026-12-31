@@ -7,6 +7,7 @@ const ROWS: [name: string, licence: string, files: string[], source: string][] =
   ['chess.js 1.4.0', 'BSD-2-Clause', ['chess.js-BSD-2-Clause.txt'], 'https://github.com/jhlywa/chess.js'],
   ['Dexie.js 4.4.7', 'Apache-2.0', ['dexie-Apache-2.0.txt', 'dexie-NOTICE.txt'], 'https://github.com/dexie/Dexie.js'],
   ['React, React DOM and Scheduler', 'MIT', ['react-MIT.txt', 'react-dom-MIT.txt', 'scheduler-MIT.txt'], 'https://github.com/facebook/react'],
+  ['Capacitor and its text-to-speech plugin (Android app)', 'MIT', ['capacitor-MIT.txt', 'capacitor-text-to-speech-MIT.txt'], 'https://github.com/ionic-team/capacitor'],
   ['Vite runtime helper', 'MIT', ['vite-MIT.txt'], 'https://github.com/vitejs/vite'],
   ['Inter font', 'SIL Open Font License 1.1', ['inter-OFL.txt'], 'https://github.com/rsms/inter'],
   ['Newsreader font', 'SIL Open Font License 1.1', ['newsreader-OFL.txt'], 'https://github.com/productiontype/Newsreader'],

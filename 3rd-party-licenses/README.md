@@ -14,6 +14,8 @@ Xhess's own code, artwork, lesson text and interface are MIT licensed, copyright
 | React | 19.3.1 | MIT | Meta Platforms, Inc. and affiliates | [react-MIT.txt](react-MIT.txt) | https://github.com/facebook/react |
 | React DOM | 19.3.1 | MIT | Meta Platforms, Inc. and affiliates | [react-dom-MIT.txt](react-dom-MIT.txt) | https://github.com/facebook/react |
 | Scheduler | 0.28.0 | MIT | Meta Platforms, Inc. and affiliates | [scheduler-MIT.txt](scheduler-MIT.txt) | https://github.com/facebook/react |
+| Capacitor (core; the Android app, its back button, files and sharing) | 9 | MIT | Drifty Co. | [capacitor-MIT.txt](capacitor-MIT.txt) | https://github.com/ionic-team/capacitor |
+| Capacitor Text to Speech (Android app) | 9.0.1 | MIT | Robin Genz | [capacitor-text-to-speech-MIT.txt](capacitor-text-to-speech-MIT.txt) | https://github.com/capacitor-community/text-to-speech |
 | Vite runtime helper | 8 | MIT | VoidZero Inc. and Vite contributors | [vite-MIT.txt](vite-MIT.txt) | https://github.com/vitejs/vite |
 | Inter (font) | | SIL OFL 1.1 | The Inter Project Authors | [inter-OFL.txt](inter-OFL.txt) | https://github.com/rsms/inter |
 | Newsreader (font) | | SIL OFL 1.1 | The Newsreader Project Authors | [newsreader-OFL.txt](newsreader-OFL.txt) | https://github.com/productiontype/Newsreader |

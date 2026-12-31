@@ -49,6 +49,7 @@ export function PlaySetup() {
       <header className="page-head"><h1>Play bots</h1><p className="num dim">{crowns.size} of {BOTS.length} beaten</p></header>
       <div className="journey-grid">
         <div className="bot-list">
+          <button className="tile passplay" onClick={() => go('friend')}><span className="tile-art"><Icon name="swap" size={26} /></span><span className="tile-text"><b>Pass and play</b><small>Two people on this device</small></span><Icon name="next" size={18} /></button>
           <section className="chosen" aria-live="polite">
             <BotFace bot={bot} size={88} mood="glad" />
             <div><p className="bubble">{bot.lines.hello}</p><h2>{bot.name} <small className="num">{bot.rating}</small></h2><p><em>{STYLE_NAME[bot.style]}</em> {bot.bio}</p></div>
@@ -64,7 +65,6 @@ export function PlaySetup() {
             })}
           </fieldset>
           <button className="tile" onClick={() => go('playcoach')}><span className="tile-art"><BotFace bot={BOTS[3]} size={44} /></span><span className="tile-text"><b>Play coach</b><small>Comments, hints and undo as you play</small></span></button>
-          <div className="two"><button className="btn" onClick={() => go('friend')}><Icon name="swap" />Pass and play</button><button className="btn" onClick={() => go('friend')}><Icon name="friend" />Play a friend</button></div>
         </div>
         <div className="setup-side">
           <div className="setup-row"><TimeControl tc={s.tc} onTc={(tc) => last.set({ tc })} /><SidePicker side={s.side} onSide={(side) => last.set({ side })} /></div>

@@ -161,7 +161,7 @@ Winning earns up to three crowns: three without help, fewer with hints or take-b
 | Classical | 60+0, 90+30 |
 | Custom | 0.25 to 180 minutes, 0 to 60 seconds |
 
-Each pace has its own game rating. Puzzles move a separate Elo rating: it goes up when you solve and down when you miss, by more when the result is a surprise, and faster for your first 20. A solve with a hint gains nothing.
+Each pace has its own game rating, plus one overall. They count games against bots, pass-and-play games where one player has your name from Settings, and imported games with your name in them. People have no set strength, so each named opponent gets a rating of their own; an imported game uses the ratings written in it when it has them. Puzzles move a separate Elo rating: it goes up when you solve and down when you miss, by more when the result is a surprise, and faster for your first 20. A solve with a hint gains nothing.
 
 ### How game review works
 
@@ -193,6 +193,21 @@ These are Xhess's own rules; numbers will not match other sites exactly.
 ## Voice
 
 Speech uses the device's own voice through the browser's Web Speech API, so it is free and adds no downloads. To use recorded audio instead, run `node tools/voicelines.mjs`, record the sentences in `voice-lines.csv`, save them in `public/voice` under the listed file names and rebuild. A sentence without a recording still uses the device voice.
+
+## Android app
+
+The same code runs as an Android app (Android 8 or newer), wrapped with [Capacitor](https://capacitorjs.com). Everything is inside the APK, so it works with no connection. Tagged versions are on the [releases page](https://github.com/HaronKhalid/xhess/releases); the latest build of every push is attached to its run under Actions.
+
+[The Android workflow](.github/workflows/android.yml) builds an APK on every push to `main`, and publishes it as a release for every tag starting with `v`. To build it yourself you need JDK 21 and the Android SDK:
+
+```bash
+npm run android                          # web build, copied into android/
+cd android && ./gradlew assembleDebug    # app/build/outputs/apk/debug/
+```
+
+For a release that installs over earlier ones, sign it with your own key. Add two repository secrets, `ANDROID_KEYSTORE_BASE64` (the keystore file in base64, key alias `xhess`) and `ANDROID_KEYSTORE_PASSWORD`. Without them the workflow makes a test build.
+
+The app keeps its own data, separate from the website. Use *Settings → Save a backup* to move between them.
 
 ## Data and storage
 
@@ -236,6 +251,7 @@ public/
   engine/         Stockfish (GPL-3.0, unmodified)
   pieces/ boards/ bots/ fonts/
   *.json          puzzles, openings, explorer tree, classic games
+android/          the Android app project
 design/           scripts that draw the 2D pieces and render the 3D ones (Blender)
 tools/            rebuild puzzles.json, openings.json and explorer.json from Lichess data
 3rd-party-licenses/
@@ -246,7 +262,7 @@ Lessons and endgame exercises are in [`src/lib/lessons.ts`](src/lib/lessons.ts).
 
 ## Not built yet
 
-Online play with a friend, battles between people and a worldwide leaderboard all need a server and accounts. Until then the leaderboard shows records from your own device and battle bots are simulated from their level. The app also needs a connection to load; it is not yet installable for offline use.
+Online play with a friend, battles between people and a worldwide leaderboard all need a server and accounts. Until then the leaderboard shows records from your own device and battle bots are simulated from their level. The website needs a connection to load; only the Android app works offline. There is no iPhone app.
 
 ## Licence
 

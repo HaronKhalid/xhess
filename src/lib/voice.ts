@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isNative } from './native';
 import { lineId, spoken } from './speech';
 import { settings } from './state';
 
@@ -14,7 +15,10 @@ function englishVoice() {
   const all = synth()?.getVoices().filter((v) => v.lang.startsWith('en')) ?? [];
   return all.find((v) => /natural|neural|google/i.test(v.name)) ?? all.find((v) => v.default) ?? all[0];
 }
-const say = (text: string, tone: Tone) => new Promise<void>((done) => {
+/** Android's web view has no speech of its own, so the app asks the phone's. */
+const phoneVoice = () => import('@capacitor-community/text-to-speech').then((m) => m.TextToSpeech);
+const sayOnPhone = (text: string, tone: Tone) => phoneVoice().then((t) => t.speak({ text: spoken(text), lang: 'en-US', pitch: tone.pitch ?? 1, rate: tone.rate ?? 1 })).catch(() => {});
+const say = (text: string, tone: Tone) => isNative() ? sayOnPhone(text, tone) : new Promise<void>((done) => {
   const s = synth();
   if (!s) return done();
   const u = new SpeechSynthesisUtterance(spoken(text)), v = englishVoice();
@@ -32,11 +36,11 @@ const playFile = (file: string, fallback: () => Promise<void>) => new Promise<vo
   audio.play().catch(() => done());
 });
 
-export function stopVoice() { turn++; audio?.pause(); audio = null; synth()?.cancel(); queue = Promise.resolve(); }
+export function stopVoice() { turn++; audio?.pause(); audio = null; synth()?.cancel(); if (isNative()) void phoneVoice().then((t) => t.stop()).catch(() => {}); queue = Promise.resolve(); }
 
 /** Reads lines in order. A recording is used when there is one, otherwise the device's own voice. */
 export function speak(lines: string[], tone: Tone = {}, after = false) {
-  if (!settings.get().voice || !lines.length || !navigator.userActivation?.hasBeenActive) return;
+  if (!settings.get().voice || !lines.length || !(isNative() || navigator.userActivation?.hasBeenActive)) return;
   if (!after) stopVoice();
   const mine = turn;
   for (const text of lines) queue = queue.then(() => {

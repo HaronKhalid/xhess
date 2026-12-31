@@ -5,7 +5,8 @@ import { Icon } from '../components/Icon';
 import { Empty, LoadError, Loading } from '../components/States';
 import { isError, LABEL_ORDER, LABELS } from '../lib/coach';
 import { DRILLS } from '../lib/lessons';
-import { paceOf, PACES, ratingHistory, type Pace } from '../lib/rating';
+import { profile } from '../lib/profile';
+import { myGames, paceOf, PACES, ratingHistory, type Pace } from '../lib/rating';
 import { RatingLine } from '../components/RatingLine';
 import { PACE_ICON } from '../lib/time';
 import { training } from '../lib/training';
@@ -30,14 +31,15 @@ export function Insights() {
   const { games, error, retry } = useGames(), op = useOpenings();
   const [pace, setPace] = useState<Pace | ''>(''), [span, setSpan] = useState(0), [side, setSide] = useState<'all' | 'w' | 'b'>('all'), [tab, setTab] = useState<(typeof TABS)[number]>('Overview');
   const { drills } = training.use();
-  const mine = useMemo(() => (games || []).filter((g) => g.you), [games]);
+  const { name } = profile.use();
+  const mine = useMemo(() => myGames(games || [], name), [games, name]);
   const within = (date: number) => !span || Date.now() - date < span * 86400000;
   const items = useMemo<Item[]>(() => mine.filter((g) => (side === 'all' || g.you === side) && (!pace || paceOf(g.timeControl) === pace) && within(g.date))
     .map((g) => ({ g, r: reviewOf(g, op.data)!, o: outcomeFor(g) })).reverse(), [mine, op.data, side, span, pace]);
   if (error || op.error) return <main className="page center" id="main"><LoadError text={(error || op.error)!} retry={() => { retry(); op.retry(); }} /></main>;
   if (!games || !op.data) return <main className="page center" id="main"><Loading text="Adding up your games" /></main>;
   const reviewed = items.filter((x) => x.r), n = items.length;
-  const history = ratingHistory(mine, pace || undefined), shown = history.filter((h) => within(h.date));
+  const history = ratingHistory(games, pace || undefined), shown = history.filter((h) => within(h.date));
   const now = history[history.length - 1]?.rating, start = history[history.length - shown.length - 1]?.rating ?? 800;
   const acc = reviewed.map((x) => x.r.accuracy[x.g.you!]);
   const count = (k: Item['o'], list = items) => list.filter((x) => x.o === k).length;
@@ -62,15 +64,15 @@ export function Insights() {
       <StatTiles />
       {!n ? <Empty icon="insights" title="No games yet" text="Play a game and your stats start here."><button className="btn primary" onClick={() => go('play')}>Play a game</button></Empty> : <>
         <p className="games-count"><b className="num">{n}</b> {n === 1 ? 'game' : 'games'}</p>
-        {!pace && <ul className="statrows">{PACES.map((p) => { const h = ratingHistory(mine, p), last = h[h.length - 1]?.rating; return <li key={p}><button onClick={() => setPace(p)}><Icon name={PACE_ICON[p]} /><span>{p}</span><b className="num">{last ?? '–'}</b><Icon name="next" size={18} /></button></li>; })}
+        {!pace && <ul className="statrows">{PACES.map((p) => { const h = ratingHistory(games, p), last = h[h.length - 1]?.rating; return <li key={p}><button onClick={() => setPace(p)}><Icon name={PACE_ICON[p]} /><span>{p}</span><b className="num">{last ?? '–'}</b><Icon name="next" size={18} /></button></li>; })}
           <li><button onClick={() => setTab('Moves')}><LabelBadge label="brilliant" size={22} /><span>Brilliant moves</span><b className="num">{labelCount('brilliant')}</b><Icon name="next" size={18} /></button></li></ul>}
         <div className="seg" role="group" aria-label="Section">{TABS.map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
         {tab === 'Overview' && <>
-          <section className="card wide"><h2>Rating against bots</h2>
-            {now === undefined ? <p className="note-line">Finish a game against a bot to start a rating.</p> : <>
+          <section className="card wide"><h2>Your rating</h2>
+            {now === undefined ? <p className="note-line">Finish a game against a bot or a named player to start a rating.</p> : <>
               <p className="bigrating"><b className="num">{now}</b><em className={`num ${now >= start ? 'up' : 'down'}`}>{now >= start ? '↑' : '↓'} {Math.abs(now - start)}</em></p>
               {shown.length > 1 && <RatingLine points={shown} />}
-              <p className="num note-line">Highest {Math.max(...history.map((h) => h.rating))}. An estimate from how strong each bot plays.</p></>}</section>
+              <p className="num note-line">Highest {Math.max(...history.map((h) => h.rating))}. An estimate from bot games, and games with your name in them.</p></>}</section>
           <section className="card wide"><div className="seg" role="group" aria-label="Side">{([['all', 'All'], ['w', 'White'], ['b', 'Black']] as const).map(([v, t]) => <button key={v} aria-pressed={side === v} onClick={() => setSide(v)}>{t}</button>)}</div>
             <div className="wdl num"><div><b>{count('win')}</b><span>Wins {pct(count('win'))}</span></div><div><b>{count('draw')}</b><span>Draws {pct(count('draw'))}</span></div><div><b>{count('loss')}</b><span>Losses {pct(count('loss'))}</span></div></div>
             <div className="stackbar" aria-hidden="true">{(['win', 'draw', 'loss'] as const).map((k) => (count(k) ? <i key={k} className={k} style={{ flexGrow: count(k) }} /> : null))}</div></section>

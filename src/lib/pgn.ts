@@ -73,6 +73,13 @@ export function splitGames(text: string): string[] {
   return out.filter((g) => g.trim());
 }
 
+/** What a PGN header block says about the clock and the players' ratings. */
+export function detailsOf(h: Record<string, string>): { timeControl: string; elo?: { w?: number; b?: number } } {
+  const tc = /^(\d+)(?:\+(\d+))?$/.exec(h.TimeControl || '');
+  const num = (v?: string) => (v && Number(v) >= 100 && Number(v) <= 4000 ? Number(v) : undefined), w = num(h.WhiteElo), b = num(h.BlackElo);
+  return { timeControl: tc ? `${+tc[1] / 60}+${tc[2] || 0}` : 'none', ...(w || b ? { elo: { w, b } } : {}) };
+}
+
 /** A saved game as PGN. */
 export function gameToPgn(g: GameRecord): string {
   const d = new Date(g.date), two = (n: number) => String(n).padStart(2, '0');
