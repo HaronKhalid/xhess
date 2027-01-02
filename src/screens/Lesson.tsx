@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Board, type Arrow } from '../components/Board';
 import { PieceFace } from '../components/BotFace';
 import { Focus, Tool, usePhone } from '../components/Focus';
@@ -32,17 +32,34 @@ function Teach({ l }: { l: (typeof LESSONS)[number] }) {
   const back = () => { if (i) { setI(i - 1); setState('ask'); setUci(undefined); setHint(false); setEnd(false); } };
   const onMove = (m: string) => { const ok = step.moves!.includes(m); setUci(m); setState(ok ? 'right' : 'wrong'); play(ok ? 'right' : 'wrong'); };
   useStepKeys({ first: () => {}, prev: back, next: () => { if (solved && !end) next(); }, last: () => {}, flip: () => setFlip(!flip) });
-  const shown = uci ? fenAfter(fen, uci) : fen, carried = step.fen ? undefined : l.steps[i - 1]?.reply;
+  // After a right move the answer is played straight away, so the next move is there to be found.
+  const [answered, setAnswered] = useState(false);
+  useEffect(() => {
+    setAnswered(false);
+    if (state !== 'right' || !step.reply) return;
+    const t = setTimeout(() => { setAnswered(true); play('move'); }, 500);
+    return () => clearTimeout(t);
+  }, [i, state]);
+  const reply = answered && state === 'right' ? step.reply : undefined;
+  const moved = uci ? fenAfter(fen, uci) : fen, shown = reply ? fenAfter(moved, reply) : moved, carried = step.fen ? undefined : l.steps[i - 1]?.reply;
+  /** The next step carries on in this position, so there is nothing to wait for. */
+  const flows = !!l.steps[i + 1] && !l.steps[i + 1].fen;
+  const praise = !step.fen ? l.steps[i - 1]?.done : undefined;
   const at = LESSONS.findIndex((x) => x.id === l.id), after = LESSONS[at + 1];
   const best = step.moves?.[0], arrows: Arrow[] = hint && best && !uci ? [{ from: best.slice(0, 2), to: best.slice(2, 4), kind: 'best' }] : [];
-  const board = <div className={`shaker ${state}`}><Board fen={shown} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={state === 'ask' && !read ? side : null} onMove={onMove} lastMove={uci ?? carried} arrows={arrows} badge={uci && state !== 'ask' ? { square: uci.slice(2, 4), label: state === 'right' ? 'best' : 'mistake' } : null} /></div>;
-  const words = end ? (after ? `Next up: ${after.name}.` : 'That was the last one. Well done.') : state === 'right' ? step.done : state === 'wrong' ? 'Not that one. Read the task again and have another go.' : step.text;
+  const board = <div className={`shaker ${state}`}><Board fen={shown} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={state === 'ask' && !read ? side : null} onMove={onMove} lastMove={reply ?? uci ?? carried} arrows={arrows} badge={uci && state !== 'ask' && !reply ? { square: uci.slice(2, 4), label: state === 'right' ? 'best' : 'mistake' } : null} /></div>;
+  const words = end ? (after ? `Next up: ${after.name}.` : 'That was the last one. Well done.') : state === 'right' ? step.done : state === 'wrong' ? 'Not that one. Read the task again and have another go.' : praise ? `${praise} ${step.text}` : step.text;
   const retry = () => { setState('ask'); setUci(undefined); };
-  const aloud = end ? [LESSON_DONE] : state === 'right' ? [CHEERS[i % CHEERS.length], step.done ?? ''].filter(Boolean) : state === 'wrong' ? [NUDGES[i % NUDGES.length]] : [step.text];
+  const aloud = end ? [LESSON_DONE] : state === 'right' ? [CHEERS[i % CHEERS.length], step.done ?? ''].filter(Boolean) : state === 'wrong' ? [NUDGES[i % NUDGES.length]] : praise ? [praise, step.text] : [step.text];
   const tone = { pitch: l.course.coach < 3 ? 1.25 : 1, rate: 0.95 };
   useSpoken(aloud, tone);
   // A right move carries on by itself. Only a step that is just read waits for a button.
-  useMoveOn(state === 'right' && !end, step.done ?? '', next);
+  useMoveOn(state === 'right' && !end && !flows, step.done ?? '', next);
+  useEffect(() => {
+    if (!flows || state !== 'right' || (step.reply && !answered)) return;
+    const t = setTimeout(next, 700);
+    return () => clearTimeout(t);
+  }, [flows, state, answered]);
   if (phone) return (
     <Focus title={l.name} onBack={() => go('learn')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
       top={<div className="rv-say coachline" aria-live="polite"><PieceFace piece={l.piece} size={56} /><section className={`bubble${end || state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`}><header>{!end && !solved && <i className={`turn-sq ${side}`} />}<h2>{end ? 'Lesson finished' : state === 'right' ? 'Correct' : state === 'wrong' ? 'Try again' : read ? l.name : `${side === 'w' ? 'White' : 'Black'} to move`}</h2><VoiceButtons lines={aloud} tone={tone} /></header><p>{words}</p></section></div>}

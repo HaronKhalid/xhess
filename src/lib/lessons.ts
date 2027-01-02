@@ -1,4 +1,5 @@
 import { START_FEN } from './tree';
+import { ATTACK, ENDINGS_MORE, GAMBITS, MATES_MORE, OPENINGS_MORE, PLANS_MORE, RULES, s, TRAPS } from './lessonsMore';
 import type { PieceType } from './types';
 
 export interface Step {
@@ -15,9 +16,7 @@ export interface Step {
 export interface Lesson { id: string; name: string; /** What the lesson is about, shown as its picture. */ piece: PieceType; steps: Step[] }
 export interface Course { id: string; name: string; note: string; /** The bot level who teaches it. */ coach: number; /** Puzzle theme to practise afterwards. */ theme?: string; lessons: Lesson[] }
 
-const s = (fen: string | undefined, text: string, moves?: string, done?: string, reply?: string): Step => ({ fen, text, moves: moves?.split(' '), done, reply });
-
-export const COURSES: Course[] = [
+const BASE: Course[] = [
   { id: 'basics', name: 'How the pieces move', note: 'Start here if chess is new to you', coach: 1, theme: 'mateIn1', lessons: [
     { id: 'rook', name: 'The rook', piece: 'r', steps: [
       s('7k/8/8/3p4/8/8/8/K2R4 w - - 0 1', 'The rook moves in straight lines, as far as it likes. Take the pawn.', 'd1d5', 'You capture by landing on the enemy piece.'),
@@ -91,11 +90,11 @@ export const COURSES: Course[] = [
       s('4k3/8/4n3/3P4/8/8/6K1/4R3 w - - 0 1', 'The knight is pinned. Attack a pinned piece again and it falls.', 'd5e6', 'It could not run, so it was lost.'),
     ] },
     { id: 'skewer', name: 'The skewer', piece: 'r', steps: [
-      s('8/8/8/8/1q1k4/8/8/K6R w - - 0 1', 'A skewer is a pin turned around: the bigger piece is in front. Check the king and look what is behind it.', 'h1h4', 'The king has to step aside.', 'd4e5'),
-      s(undefined, 'Take what it was hiding.', 'h4b4', 'A rook for a queen is a great trade.'),
+      s('8/8/8/8/q2k4/8/6K1/7R w - - 0 1', 'A skewer is a pin turned around: the bigger piece is in front. Check the king and look what is behind it.', 'h1h4', 'The king has to step aside.', 'd4e5'),
+      s(undefined, 'Take what it was hiding.', 'h4a4', 'A rook for a queen is a great trade.'),
     ] },
     { id: 'discovered', name: 'Discovered attack', piece: 'n', steps: [
-      s('4k3/8/q7/8/4N3/8/8/4R1K1 w - - 0 1', 'Your knight blocks your rook. Move the knight so the rook gives check and the knight hits the queen.', 'e4c5', 'Two threats from one move. Black can only answer the check.', 'e8f7'),
+      s('4k3/8/q7/8/4N3/8/8/4R1K1 w - - 0 1', 'Your knight blocks your rook. Move the knight so the rook gives check and the knight hits the queen.', 'e4c5', 'Two threats from one move. Black can only answer the check.', 'e8d8'),
       s(undefined, 'Now take the queen.', 'c5a6', 'When two of your pieces stand on one line, look for this.'),
       s('3qkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1', 'If both pieces give check, blocking and capturing don’t help. Find the double check.', 'e4f6 e4d6', 'Against a double check only the king can move, and here it can’t.'),
     ] },
@@ -168,6 +167,12 @@ export const COURSES: Course[] = [
       s(undefined, 'Now nobody can stop you.', 'a5a6', 'Two pawns well spent.'),
     ] },
   ] },
+];
+const more = (id: string, extra: Lesson[]) => { const c = BASE.find((x) => x.id === id)!; return { ...c, lessons: [...c.lessons, ...extra] }; };
+/** In the order they are taught. */
+export const COURSES: Course[] = [
+  BASE[0], RULES, more('mates', MATES_MORE), more('tactics', []), ATTACK,
+  more('openings', OPENINGS_MORE), GAMBITS, TRAPS, more('strategy', PLANS_MORE), more('endings', ENDINGS_MORE),
 ];
 export const LESSONS = COURSES.flatMap((c) => c.lessons.map((l) => ({ ...l, course: c })));
 export const findLesson = (id?: string) => LESSONS.find((l) => l.id === id);

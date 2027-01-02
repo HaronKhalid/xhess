@@ -21,15 +21,15 @@ export interface Settings {
   look: number;
 }
 export const settings = createStore<Settings>('xhess.settings', {
-  theme: 'dark', board: 'heirloom', pieces: 'tournament', style: '3d', sound: true, speed: 'normal', coords: 'inside', dots: true,
+  theme: 'dark', board: 'flat-green', pieces: 'tournament', style: '2d', sound: true, speed: 'normal', coords: 'inside', dots: true,
   engineOn: true, depth: 18, arrows: true, voice: true, look: 0,
 });
 export const BOARDS: { id: BoardTheme; name: string; /** A plain board without a frame, with its letters inside the squares. */ flat?: boolean }[] = [
   { id: 'heirloom', name: 'Maple' }, { id: 'walnut', name: 'Walnut' }, { id: 'rosewood', name: 'Rosewood' }, { id: 'stone', name: 'Stone' }, { id: 'club', name: 'Club blue' }, { id: 'sage', name: 'Sage' },
   { id: 'flat-green', name: 'Green', flat: true }, { id: 'flat-blue', name: 'Blue', flat: true }, { id: 'flat-brown', name: 'Brown', flat: true }, { id: 'flat-grey', name: 'Grey', flat: true },
 ];
-// Everyone sees the carved wooden set and framed board once. Their own choice is kept from then on.
-if (settings.get().look < 2) settings.set({ look: 2, board: 'heirloom', pieces: 'tournament', style: '3d' });
+// Everyone is moved to the flat green board and 2D pieces once. Their own choice is kept from then on.
+if (settings.get().look < 3) settings.set({ look: 3, board: 'flat-green', pieces: 'tournament', style: '2d' });
 // Settings saved before the 3D pieces name boards and sets that no longer exist.
 if (!BOARDS.some((b) => b.id === settings.get().board)) settings.set({ board: 'walnut' });
 if (!PIECE_SETS.some((p) => p.id === settings.get().pieces)) settings.set({ pieces: 'tournament' });

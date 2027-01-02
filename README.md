@@ -44,7 +44,7 @@
 | **Set up** | Board editor with FEN in and out; analyse it or play from it |
 | **PGN** | Import files with many games, variations and comments; export one game or your library |
 | **Puzzles** | 29,500 rated puzzles by theme, a score with levels, an Elo puzzle rating, streaks and a profile, daily puzzle, rush, battles against bots |
-| **Learn** | 30 lessons and endgame exercises |
+| **Learn** | 81 lessons (rules, mates, tactics, openings, gambits, traps, planning, endgames) and endgame exercises |
 | **Voice** | Welcome by name, lessons and endgames read aloud, a talking coach; mute any time |
 | **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
 | **Your data** | Stays in your browser; save and restore a backup file |

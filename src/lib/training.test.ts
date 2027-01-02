@@ -17,6 +17,20 @@ describe('lessons', () => {
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
     LESSONS.forEach((l) => l.course.theme && expect(THEMES[l.course.theme]).toBeTruthy());
   });
+  it('no lesson position has the side that just moved still in check', () => {
+    const wrong = LESSONS.flatMap((l) => stepFens(l).filter((fen) => {
+      const [board, side, ...rest] = fen.split(' ');
+      return new Chess([board, side === 'w' ? 'b' : 'w', rest[0], '-', 0, 1].join(' '), { skipValidation: true }).inCheck();
+    }).map(() => l.id));
+    expect(wrong).toEqual([]);
+  });
+  it('accepts every mate in one when a lesson asks for mate', () => {
+    LESSONS.forEach((l) => { const fens = stepFens(l); l.steps.forEach((s, i) => {
+      if (!s.moves) return;
+      const mates = new Chess(fens[i]).moves({ verbose: true }).filter((m) => m.san.endsWith('#')).map((m) => m.lan);
+      if (mates.includes(s.moves[0])) expect([l.id, mates.filter((m) => !s.moves!.includes(m))]).toEqual([l.id, []]);
+    }); });
+  });
   it.each(LESSONS.map((l) => [l.id, l] as const))('%s: every move and reply is legal', (_, l) => {
     const fens = stepFens(l);
     l.steps.forEach((s, i) => {

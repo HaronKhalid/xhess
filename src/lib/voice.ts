@@ -20,14 +20,15 @@ function englishVoice() {
 /** Android's web view has no speech of its own, so the app asks the phone's. */
 const phoneVoice = () => import('@capacitor-community/text-to-speech').then((m) => m.TextToSpeech);
 const sayOnPhone = (text: string, tone: Tone) => phoneVoice().then((t) => t.speak({ text: spoken(text), lang: 'en-US', pitch: tone.pitch ?? 1, rate: tone.rate ?? 1 })).catch(() => {});
-const say = (text: string, tone: Tone) => isNative() ? sayOnPhone(text, tone) : new Promise<void>((done) => {
+/** The longest a line can take to read. Some phones never report the end, so nothing waits longer than this. */
+const longest = (text: string) => 3000 + text.length * 90;
+const say = (text: string, tone: Tone) => isNative() ? Promise.race([sayOnPhone(text, tone), new Promise<void>((done) => setTimeout(done, longest(text)))]) : new Promise<void>((done) => {
   const s = synth();
   if (!s) return done();
   const u = new SpeechSynthesisUtterance(spoken(text)), v = englishVoice();
   if (v) u.voice = v;
   u.lang = v?.lang ?? 'en-US'; u.pitch = tone.pitch ?? 1; u.rate = tone.rate ?? 1;
-  // Some phones never report the end, so a long stop-gap keeps the queue moving.
-  const t = setTimeout(done, 3000 + text.length * 90);
+  const t = setTimeout(done, longest(text));
   u.onend = u.onerror = () => { clearTimeout(t); done(); };
   s.speak(u);
 });
@@ -71,7 +72,10 @@ export function useMoveOn(on: boolean, words: string, move: () => void) {
   const { voice } = settings.use();
   useEffect(() => {
     if (!on) return;
-    let drop = () => {}, t = window.setTimeout(() => { drop = whenQuiet(() => { t = window.setTimeout(move, 400); }); }, 1200 + words.length * 50);
-    return () => { clearTimeout(t); drop(); };
+    let drop = () => {}, cap = 0, t = window.setTimeout(() => {
+      drop = whenQuiet(() => { clearTimeout(cap); t = window.setTimeout(move, 400); });
+      cap = window.setTimeout(move, longest(words));
+    }, 1200 + words.length * 50);
+    return () => { clearTimeout(t); clearTimeout(cap); drop(); };
   }, [on, words, voice]);
 }

@@ -11,7 +11,8 @@ export function Focus({ title, onBack, action, top, above, board, below, under, 
       <header><button className="iconbtn" aria-label="Back" onClick={onBack}><Icon name="prev" /></button><h1>{title}</h1><span>{action}</span></header>
       <div className="focus-top">{top}</div>
       <div className="focus-board">{above}{board}{below}</div>
-      {under && <div className="focus-under">{under}</div>}
+      {/* Always there: it takes the same room as the top, which keeps the board in the middle of the screen. */}
+      <div className="focus-under">{under}</div>
       <nav className="focus-tools" aria-label="Actions">{tools}</nav>
     </main>
   );
