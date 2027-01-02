@@ -5,6 +5,7 @@ import type { Color, GameRecord, GameReview } from '../lib/types';
 import { reviewGame } from '../lib/review';
 import { Face } from './Face';
 import { Icon } from './Icon';
+import { plural } from '../lib/words';
 
 const memo = new WeakMap<object, GameReview>();
 /** The stored review, or one worked out now and kept with the game. */
@@ -33,7 +34,7 @@ export function GameRow({ g }: { g: GameRecord }) {
       <span className="gr-main"><b>{g.you ? `${other}` : `${g.white} – ${g.black}`}</b><small>{r?.opening?.name ?? (g.evals ? 'No named opening' : 'Not reviewed yet')}</small></span>
       <span className={`outcome ${o}`}><Icon name={o === 'win' ? 'trophy' : o === 'draw' ? 'draw' : o === 'loss' ? 'flag' : 'check'} size={16} />{word}</span>
       <span className="gr-acc num">{r ? <>{r.accuracy[c].toFixed(1)}<small className="unit">accuracy</small></> : <small>Review it</small>}</span>
-      <span className="gr-when"><span className="num">{when(g.date, g.source === 'classic')}</span><small className="num">{Math.ceil(g.moves.length / 2)} moves{g.timeControl !== 'none' && `, ${g.timeControl}`}</small></span>
+      <span className="gr-when"><span className="num">{when(g.date, g.source === 'classic')}</span><small className="num">{plural(Math.ceil(g.moves.length / 2), 'move')}{g.timeControl !== 'none' && `, ${g.timeControl}`}</small></span>
     </button>
   );
 }

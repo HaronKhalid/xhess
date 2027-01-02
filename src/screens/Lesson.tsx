@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Board, type Arrow } from '../components/Board';
-import { BotFace } from '../components/BotFace';
+import { PieceFace } from '../components/BotFace';
 import { Focus, Tool, usePhone } from '../components/Focus';
 import { GameLayout, useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
@@ -11,7 +11,7 @@ import { go, useParam } from '../lib/route';
 import { play } from '../lib/sound';
 import { VoiceButtons } from '../components/VoiceButtons';
 import { CHEERS, LESSON_DONE, NUDGES } from '../lib/speech';
-import { useSpoken } from '../lib/voice';
+import { useMoveOn, useSpoken } from '../lib/voice';
 import { stepFens, fenAfter } from '../lib/lessonRun';
 import { finishLesson } from '../lib/training';
 import type { Color } from '../lib/types';
@@ -41,15 +41,16 @@ function Teach({ l }: { l: (typeof LESSONS)[number] }) {
   const aloud = end ? [LESSON_DONE] : state === 'right' ? [CHEERS[i % CHEERS.length], step.done ?? ''].filter(Boolean) : state === 'wrong' ? [NUDGES[i % NUDGES.length]] : [step.text];
   const tone = { pitch: l.course.coach < 3 ? 1.25 : 1, rate: 0.95 };
   useSpoken(aloud, tone);
+  // A right move carries on by itself. Only a step that is just read waits for a button.
+  useMoveOn(state === 'right' && !end, step.done ?? '', next);
   if (phone) return (
     <Focus title={l.name} onBack={() => go('learn')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
-      top={<div className="rv-say coachline" aria-live="polite"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><section className={`bubble${end || state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`}><header>{!end && !solved && <i className={`turn-sq ${side}`} />}<h2>{end ? 'Lesson finished' : state === 'right' ? 'Correct' : state === 'wrong' ? 'Try again' : read ? l.name : `${side === 'w' ? 'White' : 'Black'} to move`}</h2><VoiceButtons lines={aloud} tone={tone} /></header><p>{words}</p></section></div>}
+      top={<div className="rv-say coachline" aria-live="polite"><PieceFace piece={l.piece} size={56} /><section className={`bubble${end || state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`}><header>{!end && !solved && <i className={`turn-sq ${side}`} />}<h2>{end ? 'Lesson finished' : state === 'right' ? 'Correct' : state === 'wrong' ? 'Try again' : read ? l.name : `${side === 'w' ? 'White' : 'Black'} to move`}</h2><VoiceButtons lines={aloud} tone={tone} /></header><p>{words}</p></section></div>}
       board={board}
       under={<div className="focus-score"><span className="track" role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={l.steps.length} aria-valuenow={i + (solved ? 1 : 0)}><i className="hot" style={{ width: `${((i + (solved ? 1 : 0)) / l.steps.length) * 100}%` }} /></span><small className="num">Step {i + 1} of {l.steps.length}</small></div>}
       tools={end ? <><Tool icon="learn" name="All lessons" onClick={() => go('learn')} />{l.course.theme && <Tool icon="target" name="Practise" onClick={() => go('solve', l.course.theme)} />}{after && <Tool icon="next" name="Next lesson" primary onClick={() => go('lesson', after.id)} />}</>
         : state === 'wrong' ? <Tool icon="retry" name="Try again" primary onClick={retry} />
-          : solved ? <><Tool icon="prev" name="Back" disabled={!i} onClick={back} /><Tool icon="next" name={last ? 'Finish' : 'Continue'} primary onClick={next} /></>
-            : <><Tool icon="prev" name="Back" disabled={!i} onClick={back} /><Tool icon="bulb" name="Show me" on={hint} disabled={hint} onClick={() => setHint(true)} /></>} />
+          : <><Tool icon="prev" name="Back" disabled={!i} onClick={back} />{read ? <Tool icon="next" name={last ? 'Finish' : 'Continue'} primary onClick={next} /> : !solved && <Tool icon="bulb" name="Show me" on={hint} disabled={hint} onClick={() => setHint(true)} />}</>} />
   );
   return (
     <GameLayout title={`${l.course.name}: ${l.name}`}
@@ -57,14 +58,14 @@ function Teach({ l }: { l: (typeof LESSONS)[number] }) {
       bottom={<div className="puzzle-top"><span className={`turn ${side}`}><i />You play {side === 'w' ? 'White' : 'Black'}</span><button className="iconbtn" aria-label="Flip board (F)" onClick={() => setFlip(!flip)}><Icon name="flip" /></button></div>}
       board={board}
       panel={<div className="stack puzzle-panel">
-        <div className="lesson-head"><BotFace bot={coach} size={56} mood={state === 'wrong' ? 'sad' : 'glad'} /><div><h2>{l.name}</h2><small>with {coach.name}</small></div><VoiceButtons lines={aloud} tone={tone} /></div>
+        <div className="lesson-head"><PieceFace piece={l.piece} size={56} /><div><h2>{l.name}</h2><small>with {coach.name}</small></div><VoiceButtons lines={aloud} tone={tone} /></div>
         <div className="track" role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={l.steps.length} aria-valuenow={i + (solved ? 1 : 0)}><i className="hot" style={{ width: `${((i + (solved ? 1 : 0)) / l.steps.length) * 100}%` }} /></div>
         <section className={`verdict ${end || state === 'right' ? 'solved' : state === 'wrong' ? 'wrong' : ''}`} aria-live="polite"><div>{end ? <><h2>Lesson finished</h2><p>{words}</p></> : <p className="teach">{words}</p>}</div></section>
         <div className="acts-col">
           {end ? <>{after && <button className="btn primary big" onClick={() => go('lesson', after.id)}>Next lesson</button>}{l.course.theme && <button className="btn" onClick={() => go('solve', l.course.theme)}><Icon name="target" />Practise with puzzles</button>}<button className="btn" onClick={() => go('learn')}>All lessons</button></>
             : state === 'wrong' ? <button className="btn primary big" onClick={retry}><Icon name="retry" />Try again</button>
-              : solved ? <button className="btn primary big" onClick={next}>{last ? 'Finish' : 'Continue'}</button>
-                : <button className="btn" onClick={() => setHint(true)} disabled={hint}><Icon name="bulb" />Show me</button>}
+              : read ? <button className="btn primary big" onClick={next}>{last ? 'Finish' : 'Continue'}</button>
+                : !solved && <button className="btn" onClick={() => setHint(true)} disabled={hint}><Icon name="bulb" />Show me</button>}
         </div>
       </div>} />
   );

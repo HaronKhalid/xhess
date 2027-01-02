@@ -56,7 +56,7 @@
   .tiles { gap: 8px; }
   .tile { min-height: 64px; padding: 10px 12px; gap: 10px; border-radius: var(--r-md); }
   .tiles.big .tile { min-height: 60px; }
-  .tile-art { width: 38px; height: 38px; } .tile-art .icon { width: 20px; height: 20px; }
+  .tile-art { width: 38px; height: 38px; } .tile-art .icon { width: 20px; height: 20px; } .tile-art .bot-face { width: 38px !important; height: 38px !important; }
   .tile b { font-size: var(--text-sm); }
   .tiles.strip { margin-inline: -12px; padding-inline: 12px; scroll-padding: 12px; }
   .tiles.strip .tile { flex-basis: 220px; }

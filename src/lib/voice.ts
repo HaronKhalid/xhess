@@ -9,6 +9,8 @@ const recorded = new Map(__VOICE_FILES__.map((f) => [f.replace(/\.\w+$/, ''), f]
 
 export interface Tone { pitch?: number; rate?: number }
 let turn = 0, queue: Promise<void> = Promise.resolve(), audio: HTMLAudioElement | null = null;
+// Settles when the voice is stopped, as a stopped line may never report its end.
+let halt = () => {}, halted = new Promise<void>((r) => { halt = r; });
 const synth = () => (typeof speechSynthesis === 'undefined' ? null : speechSynthesis);
 
 function englishVoice() {
@@ -36,7 +38,15 @@ const playFile = (file: string, fallback: () => Promise<void>) => new Promise<vo
   audio.play().catch(() => done());
 });
 
-export function stopVoice() { turn++; audio?.pause(); audio = null; synth()?.cancel(); if (isNative()) void phoneVoice().then((t) => t.stop()).catch(() => {}); queue = Promise.resolve(); }
+export function stopVoice() { turn++; audio?.pause(); audio = null; synth()?.cancel(); if (isNative()) void phoneVoice().then((t) => t.stop()).catch(() => {}); queue = Promise.resolve(); halt(); halted = new Promise((r) => { halt = r; }); }
+
+/** Calls back once nothing is being read, following on if the reading is started again. */
+function whenQuiet(done: () => void) {
+  let on = true;
+  const wait = () => { const q = queue; void Promise.race([q, halted]).then(() => { if (!on) return; if (q === queue) done(); else wait(); }); };
+  wait();
+  return () => { on = false; };
+}
 
 /** Reads lines in order. A recording is used when there is one, otherwise the device's own voice. */
 export function speak(lines: string[], tone: Tone = {}, after = false) {
@@ -54,4 +64,14 @@ export function speak(lines: string[], tone: Tone = {}, after = false) {
 export function useSpoken(lines: string[], tone?: Tone) {
   const { voice } = settings.use(), key = lines.join('\n');
   useEffect(() => { speak(lines, tone); return stopVoice; }, [key, voice]);
+}
+
+/** Moves on once the words have had time to be read, and heard. */
+export function useMoveOn(on: boolean, words: string, move: () => void) {
+  const { voice } = settings.use();
+  useEffect(() => {
+    if (!on) return;
+    let drop = () => {}, t = window.setTimeout(() => { drop = whenQuiet(() => { t = window.setTimeout(move, 400); }); }, 1200 + words.length * 50);
+    return () => { clearTimeout(t); drop(); };
+  }, [on, words, voice]);
 }

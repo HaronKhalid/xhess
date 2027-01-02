@@ -4,13 +4,17 @@ const HAIR = ['#2a1d17', '#4a2f1f', '#7a4a26', '#b5792f', '#d9b25f', '#8e8f94', 
 const SHIRT = ['#b5304f', '#3f7cc4', '#4f8f5e', '#8a5bb8', '#d08a2e', '#37808a', '#5a6270', '#c2527e'];
 const BACK = ['#31343b', '#2f3b46', '#3b3244', '#2f4038', '#443530', '#38352c'];
 
+// Characters the dice would give a beard that doesn’t suit them.
+const BEARDLESS = new Set(['Yuki', 'Queen Bee']);
+
 function seed(name: string) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619); return h >>> 0; }
 
 export function Avatar({ name, size = 40, className = '' }: { name: string; size?: number; className?: string }) {
   let h = seed(name);
   const pick = <T,>(a: T[]) => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return a[(h >>> 8) % a.length]; };
   const skin = pick(SKIN), hair = pick(HAIR), shirt = pick(SHIRT), back = pick(BACK);
-  const cut = pick([0, 1, 2, 3, 4, 5]), extra = pick([0, 0, 0, 1, 1, 2, 3]), mouth = pick([0, 1, 2]);
+  const cut = pick([0, 1, 2, 3, 4, 5]), drawn = pick([0, 0, 0, 1, 1, 2, 3]), mouth = pick([0, 1, 2]);
+  const extra = drawn === 2 && BEARDLESS.has(name) ? 0 : drawn;
   return (
     <svg className={`bot-face avatar ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <rect width="64" height="64" fill={back} />

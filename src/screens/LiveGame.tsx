@@ -31,6 +31,7 @@ import { countToday } from '../lib/training';
 import { live, reviewing, startGame, useGames, useOpenings, type LiveGame as Live } from '../lib/state';
 import { mainline, splitUci, treeFromMoves } from '../lib/tree';
 import type { Color, Label, Result } from '../lib/types';
+import { plural } from '../lib/words';
 
 const REASON: Record<string, string> = { checkmate: 'by checkmate', time: 'on time', resignation: 'by resignation', stalemate: 'by stalemate', repetition: 'by repetition', agreement: 'by agreement' };
 export const reasonText = (r: string) => REASON[r] ?? 'by ' + r;
@@ -321,7 +322,7 @@ function Table({ g }: { g: Live }) {
       <Dialog open={over && showEnd} onClose={() => setShowEnd(false)} className={`ending ${g.mode === 'pass' || won ? 'win' : won === null ? 'draw' : 'loss'}`}
         title={won === null ? 'It’s a draw' : g.mode === 'pass' ? `${sideName(g, g.result === '1-0' ? 'w' : 'b')} wins` : won ? 'You won' : `${opponentName(g)} won`}>
         <div className="ending-art">{bot ? <BotFace bot={g.coach ? BOTS[3] : bot} size={104} mood={mood} /> : <PersonFace initial={g.result === '1/2-1/2' ? '½' : g.result === '1-0' ? 'W' : 'B'} size={104} />}</div>
-        <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {Math.ceil(g.moves.length / 2)} moves</p>
+        <p className="ending-how"><b className="num">{g.result.replace('1/2-1/2', '½–½').replace('-', '–')}</b> {reasonText(g.reason)}, in {plural(Math.ceil(g.moves.length / 2), 'move')}</p>
         {(g.mode === 'pass' || bot && !g.startFen) && g.moves.length > 1 && <p className="ratechange num">{change ? <>{pace} rating <b>{change.now}</b> <em className={change.by >= 0 ? 'up' : 'down'}>{change.by >= 0 ? '+' : '−'}{Math.abs(change.by)}</em></> : g.help ? 'Not rated: you used a hint or take-back.' : ''}</p>}
         {bot && <p className="quote">“{g.coach ? (won ? 'Well played. Let’s look at what you did right.' : 'Good game. Let’s review it and find one thing to improve.') : won === null ? bot.lines.draw : won ? bot.lines.lose : bot.lines.win}”</p>}
         <div className="dialog-acts col"><button className="btn primary big" onClick={review} disabled={g.moves.length < 2}><Icon name="insights" />Review game</button><div className="two"><button className="btn" onClick={rematch}>Rematch</button><button className="btn" onClick={() => go('play')}>New opponent</button></div></div>

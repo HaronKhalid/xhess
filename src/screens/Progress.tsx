@@ -10,6 +10,7 @@ import { LESSONS } from '../lib/lessons';
 import { go } from '../lib/route';
 import { puzzleStats } from '../lib/state';
 import { dayKey, dayStreak, training } from '../lib/training';
+import { plural } from '../lib/words';
 
 /** The last `weeks` weeks as day keys, starting on a Monday and ending this week. */
 function calendar(weeks: number): (string | null)[] {
@@ -34,8 +35,8 @@ export function Progress() {
       <Recommended />
       <div className="cards">
         <section className="card wide"><h2>Activity</h2>
-          <div className="heat" role="img" aria-label={`${Object.keys(t.days).length} days with training or a finished game. Current streak ${dayStreak(t.days)}, longest ${longestStreak(t.days)}.`}>{calendar(16).map((k, i) => <i key={k ?? i} className={k ? `s${shade(t.days[k] ?? 0)}` : 'none'} title={k ? `${k}: ${t.days[k] ?? 0}` : undefined} />)}</div>
-          <p className="num note-line">Streak {dayStreak(t.days)}, longest {longestStreak(t.days)}. {t.lessons.length} of {LESSONS.length} lessons done, {p.done.length} puzzles solved.</p></section>
+          <div className="heat" role="img" aria-label={`${plural(Object.keys(t.days).length, 'day')} with training or a finished game. Current streak ${dayStreak(t.days)}, longest ${longestStreak(t.days)}.`}>{calendar(16).map((k, i) => <i key={k ?? i} className={k ? `s${shade(t.days[k] ?? 0)}` : 'none'} title={k ? `${k}: ${t.days[k] ?? 0}` : undefined} />)}</div>
+          <p className="num note-line">Streak {dayStreak(t.days)}, longest {longestStreak(t.days)}. {t.lessons.length} of {LESSONS.length} lessons done, {plural(p.done.length, 'puzzle')} solved.</p></section>
         <section className="card wide"><h2>Puzzle rating</h2>
           {points.length > 1 ? <><p className="bigrating"><b className="num">{p.rating}</b><span className="num">highest {Math.max(...points.map((x) => x.rating))}</span></p><RatingLine points={points} /></> : <p className="note-line">Solve a few rated puzzles and your rating line starts here.</p>}
           <button className="btn" onClick={() => go('solve')}>Solve puzzles</button></section>

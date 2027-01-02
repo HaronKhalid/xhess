@@ -41,4 +41,5 @@
 
 /* Portraits */
 .bot-face { display: block; flex: none; border-radius: var(--r-md); object-fit: cover; background: #33373c; }
+.piece-face { overflow: hidden; } .piece-face .piece-art { width: 100%; height: 100%; margin: 0; }
 .person-face { display: grid; place-items: center; flex: none; border-radius: var(--r-md); font-weight: 650; line-height: 1; } .person-face.you { background: var(--accent); color: var(--on-accent); } .person-face.w { background: #dcd8cf; color: #1a1b1e; } .person-face.b { background: #494d53; color: #f4f2ee; }

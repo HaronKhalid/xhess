@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from '../components/Board';
-import { BotFace } from '../components/BotFace';
+import { PieceFace } from '../components/BotFace';
 import { Focus, Tool, usePhone } from '../components/Focus';
-import { BOTS } from '../lib/bots';
 import { GameLayout, useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
 import { MoveList } from '../components/MoveList';
@@ -51,7 +50,7 @@ function Table({ d }: { d: Exercise }) {
   if (phone) return (
     <Focus title={d.name} onBack={() => go('endgames')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
       top={<>{failed && <div className="inline-error" role="alert"><Icon name="warn" /><p>The engine didn’t start.</p><button className="btn small" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}
-        <div className="rv-say coachline" aria-live="polite"><BotFace bot={BOTS[3]} size={56} mood="glad" /><section className={`bubble${verdict ? (verdict.ok ? ' ok' : ' bad') : ''}`}><header>{!verdict && <i className={`turn-sq ${you}`} />}<h2>{verdict ? (verdict.ok ? 'Solved' : 'Not this time') : goal}</h2><VoiceButtons lines={aloud} /></header><p>{verdict ? verdict.text : d.tip}</p></section></div></>}
+        <div className="rv-say coachline" aria-live="polite"><PieceFace piece={d.piece} size={56} /><section className={`bubble${verdict ? (verdict.ok ? ' ok' : ' bad') : ''}`}><header>{!verdict && <i className={`turn-sq ${you}`} />}<h2>{verdict ? (verdict.ok ? 'Solved' : 'Not this time') : goal}</h2><VoiceButtons lines={aloud} /></header><p>{verdict ? verdict.text : d.tip}</p></section></div></>}
       board={board}
       under={<div className="focus-score"><small>You play {name}</small>{theirs && !failed && <span className="thinking"><i /><i /><i />thinking</span>}<small className="num">Move {Math.floor(moves.length / 2) + 1}</small></div>}
       tools={<><Tool icon="undo" name="Take back" disabled={!canBack} onClick={back} /><Tool icon="retry" name="Restart" disabled={!moves.length} onClick={restart} />{verdict?.ok && next && <Tool icon="next" name="Next" primary onClick={() => go('drill', next.id)} />}</>} />
@@ -62,7 +61,7 @@ function Table({ d }: { d: Exercise }) {
       bottom={<div className="puzzle-top"><span className={`turn ${you}`}><i />You play {name}</span><button className="iconbtn" aria-label="Flip board (F)" onClick={() => setFlip(!flip)}><Icon name="flip" /></button></div>}
       board={board}
       panel={<div className="stack puzzle-panel">
-        <div className="lesson-head"><h2>{d.name}</h2><VoiceButtons lines={aloud} /></div>
+        <div className="lesson-head"><PieceFace piece={d.piece} size={56} /><h2>{d.name}</h2><VoiceButtons lines={aloud} /></div>
         <section className={`verdict ${verdict ? (verdict.ok ? 'solved' : 'wrong') : ''}`} aria-live="polite"><Icon name={verdict ? (verdict.ok ? 'check' : 'close') : 'target'} size={28} /><div><h2>{verdict ? (verdict.ok ? 'Solved' : 'Not this time') : goal}</h2><p>{verdict ? verdict.text : d.tip}</p></div></section>
         {failed && <div className="inline-error" role="alert"><Icon name="warn" /><p>The engine didn’t start.</p><button className="btn small" onClick={() => setAttempt((n) => n + 1)}>Try again</button></div>}
         <MoveList tree={tree} current={end.id} onSelect={() => {}} empty="Make your first move." />

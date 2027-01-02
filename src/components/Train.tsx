@@ -6,13 +6,14 @@ import { THEMES } from '../lib/themes';
 import { daily } from '../lib/daily';
 import { reviewing } from '../lib/state';
 import { bestOf, DAY_GOAL, dayKey, dayStreak, training, usePlan } from '../lib/training';
-import { BotFace } from './BotFace';
+import type { PieceType } from '../lib/types';
+import { BotFace, PieceFace } from './BotFace';
 import { Icon } from './Icon';
 
-export function Tile({ icon, level, name, note, tag, to, param, done }: { icon?: string; level?: number; name: string; note: ReactNode; tag?: string; to: Route; param?: string; done?: boolean }) {
+export function Tile({ icon, piece, level, name, note, tag, to, param, done }: { icon?: string; piece?: PieceType; level?: number; name: string; note: ReactNode; tag?: string; to: Route; param?: string; done?: boolean }) {
   return (
     <button className={`tile${done ? ' done' : ''}`} onClick={() => go(to, param)}>
-      <span className="tile-art">{level ? <BotFace bot={BOTS[level - 1]} size={44} /> : <Icon name={icon!} size={26} />}</span>
+      <span className="tile-art">{level ? <BotFace bot={BOTS[level - 1]} size={44} /> : piece ? <PieceFace piece={piece} size={44} /> : <Icon name={icon!} size={26} />}</span>
       <span className="tile-text">{tag && <em>{tag}</em>}<b>{name}</b><small>{note}</small></span>
       {done && <span className="tick" aria-label="Done"><Icon name="check" size={16} /></span>}
     </button>
@@ -47,7 +48,7 @@ export function Recommended() {
         {theme && <Tile icon="target" tag="Weak spot" name={THEMES[theme]} note={mistake ? `From your games: ${mistake.name.toLowerCase()}` : 'You miss these most'} to="solve" param={theme} />}
         <Tile icon="bolt" tag="Puzzle rush" name="Three minutes" note={rush ? `Your best is ${rush}` : 'How many can you solve?'} to="rush" />
         <Tile icon="swords" tag="Puzzle battle" name="Race a bot" note="Same clock, most solved wins" to="battle" />
-        {drill && <Tile icon="play" tag="Endgame" name={drill.name} note={drill.note} to="drill" param={drill.id} />}
+        {drill && <Tile piece={drill.piece} tag="Endgame" name={drill.name} note={drill.note} to="drill" param={drill.id} />}
         <Tile icon="coach" tag="Coaches" name="Ask a coach" note={unreviewed ? 'You have a game to review' : 'Advice from your own play'} to="coaches" />
         <Tile icon="trophy" tag="Leaderboard" name="Your records" note="Best runs and bot ladder" to="leaders" />
       </div>
