@@ -4,7 +4,7 @@
 
 /* Home */
 .hero { display: grid; grid-template-columns: minmax(0, min(52%, 100dvh - 150px)) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
-.hero-board { display: block; width: 100%; border-radius: 10px; box-shadow: var(--shadow-3); } .hero-board .board { border-radius: 10px; }
+.hero-board { display: block; width: 100%; }
 .hero-side { display: grid; gap: var(--sp-5); } .hero-text { display: grid; gap: var(--sp-3); justify-items: start; } .hero-text .btn { width: auto; padding-inline: 32px; } .hero-text p { color: var(--ink-2); font-size: var(--text-lg); }
 .acts-list { display: grid; } .acts-list button { width: 100%; display: flex; align-items: center; gap: var(--sp-4); min-height: 62px; padding: 8px 10px; text-align: left; border-top: 1px solid var(--line); } .acts-list button:hover { background: var(--surface); } .acts-list button > .icon:first-child { color: var(--accent-ink); } .acts-list span { flex: 1; } .acts-list b, .acts-list small { display: block; } .acts-list button > .icon:last-child:not(:first-child) { color: var(--ink-3); }
 .acts-list.grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-2); } .acts-list.grid button { border: 0; background: var(--surface); border-radius: var(--r-md); padding: 10px 16px; } .acts-list.grid button:hover { background: var(--raised); }
@@ -53,7 +53,7 @@
 
 /* Settings */
 .prefs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.150fr); gap: clamp(20px, 4vw, 56px); align-items: start; } .prefs-preview { position: sticky; top: 0; display: grid; gap: var(--sp-3); max-width: min(100%, 100dvh - 200px); } .prefs-preview .btn { justify-self: start; } .prefs-list { display: grid; gap: var(--sp-5); }
-.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--sp-2); } .swatches.sets { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); } .swatches small { font-weight: 400; } .sw { width: 72px; height: 48px; border-radius: 4px; background: var(--sq-dark) var(--board) 0 0 / 192px; margin-bottom: 6px; } .swatches.sets label > span { align-content: start; } .pcs { display: flex; margin-bottom: 6px; border-radius: 4px; overflow: hidden; background: var(--board) 0 0 / 352px; } .pcs em { width: 44px; height: 44px; }
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); } .swatches.sets { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); } .swatches small { font-weight: 400; } .sw { width: 72px; height: 48px; border-radius: 4px; background: var(--sq-dark) var(--board) 0 0 / 192px; margin-bottom: 6px; } .swatches.sets label > span { align-content: start; } .pcs { display: flex; margin-bottom: 6px; border-radius: 4px; overflow: hidden; background: var(--board) 0 0 / 352px; } .pcs em { width: 44px; height: 44px; }
 .setgroup .setrow { border-top: 1px solid var(--line); min-height: 62px; } .keys { display: grid; gap: var(--sp-3); } .keys dl { display: grid; gap: 8px; } .keys dl div { display: flex; gap: 16px; align-items: baseline; } .keys dt { width: 84px; flex: none; } kbd { font: 700 var(--text-sm) var(--font-ui); background: var(--raised); border-radius: 6px; padding: 3px 9px; box-shadow: 0 2px 0 var(--line); } .keys p { color: var(--ink-2); }
 
 .progress-view { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: var(--sp-6); align-items: center; max-width: 860px; margin: auto; } .progress-view > div:last-child { display: grid; gap: var(--sp-3); } .meter { height: 12px; border-radius: 6px; background: var(--sunken); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--accent); transition: width .2s linear; }
@@ -99,3 +99,5 @@ h3 { margin: 0; font: 560 20px/1.2 var(--font-display); } .lead { color: var(--i
 }
 /* On phones the task and its buttons come first; the numbers follow. */
 @media (max-width: 820px) and (min-height: 501px) { .puzzle-panel .pstats { order: 5; } .puzzle-panel .plog { order: 6; } .lesson-head .bot-face { width: 36px !important; height: 36px !important; } .lesson-head small { display: none; } .verdict .teach { font-size: var(--text-md); } }
+
+.swatches.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 820px) { .swatches.four, .prefs-list .swatches.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

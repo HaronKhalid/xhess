@@ -15,3 +15,13 @@ export function ratingChange(mine: number, puzzle: number, ok: boolean, tried: n
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 
 export const clockText = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+/**
+ * Points for a puzzle. They fill the level bar and have nothing to do with your rating:
+ * a clean solve is worth far more than one with mistakes, and points are never taken away.
+ */
+export function puzzlePoints({ mistakes, hinted, shown }: { mistakes: number; hinted: boolean; shown: boolean }): number {
+  if (shown) return 0;
+  if (mistakes) return mistakes === 1 ? 12 : 10;
+  return hinted ? 50 : 100;
+}

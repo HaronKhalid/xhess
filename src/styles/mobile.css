@@ -168,7 +168,7 @@
   .ending-art { padding: 8px 0; margin-inline: -16px; } .ending-art .bot-face, .ending-art .person-face { width: 56px !important; height: 56px !important; }
   /* Board editor and openings: the board fits the height, with its controls beside it. */
   .split { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
-  .split-board { position: sticky; width: calc(100dvh - 68px); max-width: 46vw; margin: 0; } .split-board .board { border-radius: var(--r-sm); }
+  .split-board { position: sticky; width: calc(100dvh - 68px); max-width: 46vw; margin: 0; } 
   .prefs-preview { max-width: min(260px, 100dvh - 90px); }
   .an-tools .btn { font-size: 13px; gap: 3px; padding-inline: 3px; } .an-tools .btn .icon { display: none; }
 }

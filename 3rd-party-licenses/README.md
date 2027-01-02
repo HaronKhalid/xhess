@@ -19,7 +19,7 @@ Xhess's own code, artwork, lesson text and interface are MIT licensed, copyright
 | Vite runtime helper | 8 | MIT | VoidZero Inc. and Vite contributors | [vite-MIT.txt](vite-MIT.txt) | https://github.com/vitejs/vite |
 | Inter (font) | | SIL OFL 1.1 | The Inter Project Authors | [inter-OFL.txt](inter-OFL.txt) | https://github.com/rsms/inter |
 | Newsreader (font) | | SIL OFL 1.1 | The Newsreader Project Authors | [newsreader-OFL.txt](newsreader-OFL.txt) | https://github.com/productiontype/Newsreader |
-| Puzzles (`puzzles.json`) | | CC0 1.0 | Lichess puzzle database | [lichess-data-CC0-1.0.txt](lichess-data-CC0-1.0.txt) | https://database.lichess.org/#puzzles |
+| Puzzles (`puzzles/`) | | CC0 1.0 | Lichess puzzle database | [lichess-data-CC0-1.0.txt](lichess-data-CC0-1.0.txt) | https://database.lichess.org/#puzzles |
 | Opening names (`openings.json`, `explorer.json`) | | CC0 1.0 | lichess-org/chess-openings | same file | https://github.com/lichess-org/chess-openings |
 
 The classic games in `games.json` are move records of historical games. Their engine evaluations were computed for Xhess.

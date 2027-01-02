@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 const P: Record<string, ReactNode> = {
+  list: <path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01" />,
   home: <path d="M4 11.500 12 4.500l8 7V19a1 1 0 0 1-1 1h-4.500v-5h-5v5H5a1 1 0 0 1-1-1z" />,
   play: <><path d="M12 4a3 3 0 0 1 1.800 5.400c.3 3 1.300 5 3.200 7.100H7c1.900-2.100 2.900-4.100 3.200-7.100A3 3 0 0 1 12 4z" /><path d="M6 20h12" /></>,
   analyse: <><circle cx="10.500" cy="10.500" r="6" /><path d="m15 15 5 5M8 12l2-2.500 1.500 1.500L13.500 8.500" /></>,

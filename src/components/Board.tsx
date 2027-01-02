@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Chess, type Square } from 'chess.js';
 import type { Color, Label, PieceType } from '../lib/types';
-import { settings } from '../lib/state';
+import { BOARDS, settings } from '../lib/state';
 import { START_FEN } from '../lib/tree';
 import { LabelBadge } from './LabelBadge';
 import { Piece, PIECE_NAME, type PieceSet } from './pieces';
@@ -169,7 +169,12 @@ export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove
   const allArrows = [...arrows, ...mine, ...(draw && draw.from !== draw.to ? [{ ...draw, kind: 'mine' as const }] : [])];
   const promoAt = promo && xy(promo.to);
 
+  // A framed board has its letters on the frame, left and below. A flat one has them small in the corner squares.
+  const flat = BOARDS.find((b) => b.id === s.board)?.flat;
+  const ranks = Array.from({ length: 8 }, (_, i) => at(0, i)[1]), files = Array.from({ length: 8 }, (_, i) => at(i, 7)[0]);
   return (
+    <div className={`framed${flat ? ' flat' : ''}`}>
+    {showCoords && !flat && <div className="rim" aria-hidden="true">{([['left', ranks], ['bottom', files]] as const).map(([k, v]) => <span key={k} className={k}>{v.map((c) => <b key={c}>{c}</b>)}</span>)}</div>}
     <div
       ref={el} className={`board${movable ? ' live' : ''}${view.moved > 6 ? ' jump' : ''}${drag?.on ? ' dragging' : ''}`}
       role={movable ? 'application' : 'img'} tabIndex={movable ? 0 : undefined}
@@ -185,8 +190,8 @@ export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove
           return (
             <div key={i} className={`sq ${dark ? 'dark' : 'light'}${last ? ' last' : ''}${last && badge?.square === lastMove!.slice(2, 4) ? ' tinted' : ''}${selected === sq ? ' sel' : ''}${over === sq ? ' over' : ''}${checkSq === sq ? ' check' : ''}${hints.includes(sq) ? ' hint' : ''}${cursor === sq ? ' cursor' : ''}`}
               style={last && badge ? { ['--tint' as string]: `var(--l-${badge.label})` } : undefined}>
-              {showCoords && x === 0 && <span className="co rank">{sq[1]}</span>}
-              {showCoords && y === 7 && <span className="co file">{sq[0]}</span>}
+              {flat && showCoords && x === 0 && <span className="co rank">{sq[1]}</span>}
+              {flat && showCoords && y === 7 && <span className="co file">{sq[0]}</span>}
               {t && <span className={t.capture ? 'ring' : 'dot'} />}
             </div>
           );
@@ -230,6 +235,7 @@ export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove
       )}
       {children}
       {movable && <><span id={hintId} className="sr">Press Enter, then use the arrow keys to choose squares. Escape stops.</span><span className="sr" aria-live="assertive">{say}</span></>}
+    </div>
     </div>
   );
 }

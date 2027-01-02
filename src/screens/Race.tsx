@@ -9,7 +9,7 @@ import { LoadError, Loading } from '../components/States';
 import { BOTS } from '../lib/bots';
 import { BATTLE_MS, botRace, pickPuzzle, STRIKES, tally, targetRating } from '../lib/race';
 import { go } from '../lib/route';
-import { usePuzzles } from '../lib/state';
+import { partsNear, usePuzzles } from '../lib/state';
 import { createStore } from '../lib/store';
 import { addRun, bestOf, countToday, training, type RunMode } from '../lib/training';
 import type { Puzzle } from '../lib/types';
@@ -45,13 +45,15 @@ export function Battle() {
 }
 
 function Run({ mode, level, again, leave }: { mode: RunMode; level?: number; again: () => void; leave: () => void }) {
-  const { data, error, retry } = usePuzzles(), bot = level ? BOTS[level - 1] : null;
   const limit = mode === 'survival' ? 0 : mode === 'battle' ? BATTLE_MS : Number(mode) * 60000;
   const [p, setP] = useState<Puzzle>(), [log, setLog] = useState<{ p: Puzzle; ok: boolean }[]>([]), [over, setOver] = useState(false), [elapsed, setElapsed] = useState(0);
   const [bots] = useState(() => (level ? botRace(level) : [])), [before] = useState(() => bestOf(training.get().runs, mode));
   const began = useRef(0), used = useRef(new Set<string>());
-  const phone = usePhone();
+  const phone = usePhone(), bot = level ? BOTS[level - 1] : null;
   const score = log.filter((x) => x.ok).length, strikes = log.length - score;
+  const first = usePuzzles(partsNear(targetRating(0))), { error, retry } = first;
+  // The harder parts are fetched a few puzzles before they are needed, and the run goes on while they load.
+  const data = usePuzzles(partsNear(targetRating(score + 5))).data ?? first.data;
   const next = (n: number) => { const q = pickPuzzle(data!, targetRating(n), used.current); if (q) { used.current.add(q.id); setP(q); } else setOver(true); };
   useEffect(() => { if (data && !p) { began.current = performance.now(); next(0); } }, [data]);
   useEffect(() => {

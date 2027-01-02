@@ -43,7 +43,7 @@
 | **Openings** | Explorer over the named openings, with your own results on each move |
 | **Set up** | Board editor with FEN in and out; analyse it or play from it |
 | **PGN** | Import files with many games, variations and comments; export one game or your library |
-| **Puzzles** | 11,000 rated puzzles by theme, an Elo puzzle rating, streaks and a profile, daily puzzle, rush, battles against bots |
+| **Puzzles** | 29,500 rated puzzles by theme, a score with levels, an Elo puzzle rating, streaks and a profile, daily puzzle, rush, battles against bots |
 | **Learn** | 30 lessons and endgame exercises |
 | **Voice** | Welcome by name, lessons and endgames read aloud, a talking coach; mute any time |
 | **Progress** | Rating graphs, activity calendar, recommendations from your own games, achievements |
@@ -253,7 +253,7 @@ public/
   *.json          puzzles, openings, explorer tree, classic games
 android/          the Android app project
 design/           scripts that draw the 2D pieces and render the 3D ones (Blender)
-tools/            rebuild puzzles.json, openings.json and explorer.json from Lichess data
+tools/            rebuild the puzzle parts, openings.json and explorer.json from Lichess data
 3rd-party-licenses/
 docs/screenshots/
 ```

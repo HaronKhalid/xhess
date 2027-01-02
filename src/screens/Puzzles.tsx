@@ -4,12 +4,14 @@ import { Board, type Arrow } from '../components/Board';
 import { BotFace } from '../components/BotFace';
 import { Focus, Tool, usePhone } from '../components/Focus';
 import { BOTS } from '../lib/bots';
-import { PER_LEVEL, puzzleLevel } from '../lib/progress';
+import { puzzleLevel } from '../lib/progress';
 import { GameLayout, useStepKeys } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
+import { LevelBar } from '../components/LevelBar';
+import { PUZZLE_PARTS } from '../lib/puzzleParts';
 import { Empty, LoadError, Loading } from '../components/States';
 import { play, soundFor } from '../lib/sound';
-import { puzzleStats, usePuzzles, analysis } from '../lib/state';
+import { puzzleStats, partsNear, usePuzzles, analysis } from '../lib/state';
 import { addMove, newTree, splitUci } from '../lib/tree';
 import type { Color, Puzzle } from '../lib/types';
 import { pickPuzzle } from '../lib/race';
@@ -17,7 +19,7 @@ import { go, useParam } from '../lib/route';
 import { THEMES } from '../lib/themes';
 import { consolation, cue, hintFor, praise } from '../lib/puzzleTalk';
 import { countToday } from '../lib/training';
-import { clockText, ratingChange } from '../lib/scoring';
+import { clockText, puzzlePoints, ratingChange } from '../lib/scoring';
 
 export function openPuzzle(p: Puzzle) {
   let tree = newTree(p.fen), id = 'n0'; for (const m of [p.setup, ...p.solution]) { const r = addMove(tree, id, m); if (!r) break; tree = r.tree; id = r.id; }
@@ -28,13 +30,17 @@ export function Puzzles() { const theme = useParam(); return <Session key={theme
 
 /** Puzzles match your rating and move it, whether or not you picked a theme. */
 function Session({ theme }: { theme?: string }) {
-  const { data, error, retry } = usePuzzles();
+  const { rating, done } = puzzleStats.use(), [spread, setSpread] = useState(1), parts = partsNear(rating, spread), all = parts.length === PUZZLE_PARTS.length;
+  const { data, error, retry } = usePuzzles(parts);
   const [current, setCurrent] = useState<Puzzle | null>(null);
   const pool = useMemo(() => (data || []).filter((p) => !theme || p.tags.includes(theme)), [data, theme]);
-  const pick = () => { const st = puzzleStats.get(), done = new Set(st.done); setCurrent(pickPuzzle(pool, st.rating, done) ?? null); };
-  useEffect(() => { if (data && !current) pick(); }, [data]);
-  if (error) return <main className="page center" id="main"><LoadError text={error} retry={retry} /></main>;
-  if (!data) return <main className="page center" id="main"><Loading text="Setting up a puzzle" /></main>;
+  const left = useMemo(() => { const d = new Set(done); return pool.filter((p) => !d.has(p.id)).length; }, [pool, done]);
+  const pick = () => { const st = puzzleStats.get(); setCurrent(pickPuzzle(pool, st.rating, new Set(st.done)) ?? null); };
+  // When few are left near your rating, look a hundred points further out.
+  const thin = !!data && left < 25 && !all;
+  useEffect(() => { if (thin) setSpread((n) => n + 1); else if (data && !current) pick(); }, [data, thin]);
+  if (error && !current) return <main className="page center" id="main"><LoadError text={error} retry={retry} /></main>;
+  if (!current && (!data || thin || left > 0)) return <main className="page center" id="main"><Loading text="Setting up a puzzle" /></main>;
   if (!current) return <main className="page center" id="main"><Empty icon="puzzle" title="You solved them all" text={`That was all ${pool.length} in this set. Go round again whenever you like.`}><button className="btn primary" onClick={() => { const ids = new Set(pool.map((p) => p.id)); puzzleStats.set((x) => ({ done: x.done.filter((d) => !ids.has(d)) })); pick(); }}>Start again</button></Empty></main>;
   return <Solve key={current.id} p={current} theme={theme} next={pick} />;
 }
@@ -48,6 +54,7 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
   const [hint, setHint] = useState(0);
   const [delta, setDelta] = useState<number | null>(null);
   const [flip, setFlip] = useState(false);
+  const [gain, setGain] = useState<number | null>(null), [climbed, setClimbed] = useState(0), mistakes = useRef(0);
   const scored = useRef(false), clean = useRef(false), hinted = useRef(false), timers = useRef<number[]>([]);
   const began = useRef(0), [ms, setMs] = useState(0);
   useEffect(() => {
@@ -76,11 +83,16 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
     puzzleStats.set((x) => ({ solved: x.solved + (ok ? 1 : 0), tried: x.tried + 1, ms: x.ms + took, recent: [...x.recent, { id: p.id, rating: p.rating, theme: p.theme, ok, ms: took, date: Date.now(), change: d }].slice(-20) }));
     puzzleStats.set((x) => { const streak = ok ? x.streak + 1 : 0; return { rating: x.rating + d, streak, best: Math.max(x.best, streak), log: [...x.log, ok].slice(-10), history: [...x.history, [Date.now(), x.rating + d] as [number, number]].slice(-500) }; });
   };
-  const finish = (state: 'solved' | 'shown') => { setPhase(state); puzzleStats.set((x) => ({ done: [...x.done.filter((d) => d !== p.id), p.id] })); };
+  const finish = (state: 'solved' | 'shown') => {
+    const pts = puzzlePoints({ mistakes: mistakes.current, hinted: hinted.current, shown: state === 'shown' });
+    const before = puzzleLevel(puzzleStats.get().score).level, after = puzzleLevel(puzzleStats.get().score + pts).level;
+    setPhase(state); setGain(pts); if (after > before) setClimbed(after);
+    puzzleStats.set((x) => ({ score: x.score + pts, done: [...x.done.filter((d) => d !== p.id), p.id] }));
+  };
   const onMove = (uci: string) => {
     const t = fenAfter(moves), m = t.move(splitUci(uci));
     if (uci !== want && !(t.isCheckmate())) {
-      score(false); play('wrong'); setBad(uci); setPhase('wrong'); setHint(0);
+      mistakes.current++; score(false); play('wrong'); setBad(uci); setPhase('wrong'); setHint(0);
       later(() => { setBad(null); setPhase((x) => (x === 'wrong' ? 'solve' : x)); }, 1100); return;
     }
     const now = [...moves, uci]; setMoves(now); setHint(0);
@@ -102,18 +114,18 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
   const n = s.log.length + step;
   const [title, text] = phase === 'intro' ? [`${sideName} to play`, 'Watch the last move.']
     : phase === 'wrong' ? [`${c.history().slice(-1)[0]} is incorrect`, consolation(n)]
-      : phase === 'solved' ? [clean.current ? 'Solved!' : 'Got there', `${p.theme}: ${sans.join(' ')}`]
+      : phase === 'solved' ? [climbed ? `You reached level ${climbed}!` : clean.current ? 'Solved!' : 'Got there', `${p.theme}: ${sans.join(' ')}`]
         : phase === 'shown' ? ['Here’s how it goes', `${p.theme}: ${sans.join(' ')}`]
           : hint && want ? ['Hint', hint === 1 ? hintFor(c.fen(), want) : `Play ${sans[step]}.`]
             : step > 0 ? [`${sans[step - 2]} is correct`, praise(n)] : [`${sideName} to play`, cue(p.tags)];
   const board = <div className={`shaker ${phase}`}><Board fen={c.fen()} orientation={(side === 'w') !== flip ? 'w' : 'b'} movable={phase === 'solve' ? side : null} onMove={onMove} lastMove={bad ?? moves[moves.length - 1]} arrows={arrows} hints={hint === 1 && want ? [want.slice(0, 2)] : []} badge={bad ? { square: bad.slice(2, 4), label: 'mistake' } : phase === 'solved' ? { square: moves[moves.length - 1].slice(2, 4), label: 'best' } : null} /></div>;
   if (phone) {
-    const { level, into } = puzzleLevel(s.done.length);
+    const { level } = puzzleLevel(s.score);
     return (
       <Focus title={theme ? THEMES[theme] : `Puzzles, level ${level}`} onBack={() => go('puzzles')} action={<button className="iconbtn" aria-label="Flip board" onClick={() => setFlip(!flip)}><Icon name="flip" /></button>}
         top={<div className="rv-say coachline" aria-live="assertive"><BotFace bot={BOTS[3]} size={56} mood="glad" /><section className={`bubble${phase === 'solved' ? ' ok' : phase === 'wrong' ? ' bad' : ''}`}><header><i className={`turn-sq ${side}`} /><h2>{title}</h2></header><p className="num">{text}</p></section></div>}
         board={board}
-        under={<div className="focus-score"><b className="num">{s.rating}{delta !== null && <em className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : '−'}{Math.abs(delta)}</em>}</b><span className="track" aria-hidden="true"><i className="hot" style={{ width: `${(into / PER_LEVEL) * 100}%` }} /></span><span className="num"><Icon name="flame" size={18} />{s.streak}</span><small className="num">Puzzle {p.rating}<br />{clockText(ms)}</small></div>}
+        under={<div className="focus-score points"><LevelBar gain={gain} /><p className="num"><span>Rating {s.rating}{delta !== null && <em className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : '−'}{Math.abs(delta)}</em>}</span><span>Puzzle {p.rating}</span><span>{clockText(ms)}</span></p></div>}
         tools={over ? <><Tool icon="analyse" name="Analyse" onClick={() => openPuzzle(p)} /><Tool icon="next" name="Next puzzle" primary onClick={next} /></>
           : <><Tool icon="bulb" name={hint === 1 ? 'Show move' : 'Hint'} on={hint > 0} disabled={phase !== 'solve' || hint === 2} onClick={askHint} /><Tool icon="eye" name="Solution" disabled={phase === 'intro' || phase === 'reply'} onClick={showSolution} /></>} />
     );
@@ -124,7 +136,7 @@ function Solve({ p, theme, next }: { p: Puzzle; theme?: string; next: () => void
       board={board}
       panel={
         <div className="stack puzzle-panel">
-          <div className="pstats"><div><b className="big num">{s.rating}</b><span>rating {delta !== null && <em className={`num ${delta >= 0 ? 'up' : 'down'}`}>{delta >= 0 ? '+' : '−'}{Math.abs(delta)}</em>}</span></div><div><b className="big num"><Icon name="flame" size={28} />{s.streak}</b><span className="num">streak, best {s.best}</span></div></div>
+          <div className="scorecard"><LevelBar gain={gain} /><p className="num"><span>Rating {s.rating}{delta !== null && <em className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : '−'}{Math.abs(delta)}</em>}</span><span>Best streak {s.best}</span></p></div>
           <section className={`verdict ${phase}`} aria-live="assertive"><Icon name={phase === 'solved' ? 'check' : phase === 'wrong' ? 'close' : phase === 'shown' ? 'eye' : 'puzzle'} size={30} /><div><h2>{title}</h2><p className="num">{text}</p></div></section>
           {over ? (
             <div className="acts-col"><button className="btn primary big" onClick={next} autoFocus>Next puzzle</button><button className="btn" onClick={() => openPuzzle(p)}><Icon name="analyse" />Analyse it</button></div>

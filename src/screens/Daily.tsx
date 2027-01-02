@@ -7,7 +7,7 @@ import { GameLayout } from '../components/GameLayout';
 import { Icon } from '../components/Icon';
 import { LoadError, Loading } from '../components/States';
 import { BOTS } from '../lib/bots';
-import { daily, dailyPuzzle, dailyStreak, HEARTS } from '../lib/daily';
+import { daily, dailyPart, dailyPuzzle, dailyStreak, HEARTS } from '../lib/daily';
 import { go } from '../lib/route';
 import { consolation, cue, hintFor, praise } from '../lib/puzzleTalk';
 import { play, soundFor } from '../lib/sound';
@@ -18,8 +18,7 @@ import type { Color, Puzzle } from '../lib/types';
 import { openPuzzle } from './Puzzles';
 
 export function Daily() {
-  const { data, error, retry } = usePuzzles();
-  const today = dayKey();
+  const today = dayKey(), { data, error, retry } = usePuzzles([dailyPart(today)]);
   const p = useMemo(() => data && dailyPuzzle(data, today), [data, today]);
   if (error) return <main className="page center" id="main"><LoadError text={error} retry={retry} /></main>;
   if (!p) return <main className="page center" id="main"><Loading text="Fetching today’s puzzle" /></main>;

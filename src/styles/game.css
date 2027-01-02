@@ -3,7 +3,7 @@
 .stage { container-type: size; display: grid; place-items: center; padding: 0; margin: var(--sp-3); }
 .table { --eb: 0px; --bs: min(100cqw - var(--eb), 100cqh - 116px); width: calc(var(--bs) + var(--eb)); display: grid; gap: var(--sp-2); }
 .with-bar .table { --eb: 36px; }
-.boardrow { display: flex; gap: 12px; } .boardrow > .board, .boardrow > .shaker { width: var(--bs); flex: none; }
+.boardrow { display: flex; gap: 12px; } .boardrow > .framed, .boardrow > .shaker { width: var(--bs); flex: none; }
 .panel { display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
 .stack { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); } .stack.fill { height: 100%; min-height: 0; }
 
@@ -79,7 +79,7 @@
   .stage { container-type: normal; display: block; margin: 0; flex: none; }
   .table, .with-bar .table { --eb: 0px; --bar: 0px; --panel: 190px; --bs: min(100vw, 100dvh - 60px - 92px - var(--bar) - var(--panel)); width: 100%; gap: 0; justify-items: center; }
   .with-bar .table { --bar: 18px; }
-  .boardrow { flex-direction: column; gap: 0; align-items: center; } .board { border-radius: 0; }
+  .boardrow { flex-direction: column; gap: 0; align-items: center; } .framed { border-radius: 0; }
   .player, .puzzle-top { width: 100%; max-width: 640px; min-height: 46px; padding: 2px 12px !important; gap: 10px; }
   .player .bot-face, .player .person-face { width: 34px !important; height: 34px !important; }
   .clock { height: 36px; min-width: 84px; --clock: 20px; } .acc { font-size: 20px; }

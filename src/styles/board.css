@@ -4,8 +4,8 @@
 .board:focus-visible { outline-offset: 3px; }
 .squares { position: absolute; inset: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: inherit; overflow: hidden; }
 .squares { background: var(--sq-dark) var(--board) center / 100% 100%; }
-.sq { position: relative; } .sq.light { --co: var(--co-light); } .sq.dark { --co: var(--co-dark); }
-.sq.last { background: var(--hl-move); --co: #15171a; }
+.sq { position: relative; }
+.sq.last { background: var(--hl-move); }
 .sq.last[style*='--tint'] { background: color-mix(in srgb, var(--tint) 56%, transparent); }
 .sq.sel::before, .sq.over::before, .sq.cursor::before, .sq.hint::before { content: ''; position: absolute; inset: 0; }
 .sq.sel::before { background: rgb(255 214 92 / .62); }
@@ -15,7 +15,6 @@
 @keyframes hintpulse { to { background: rgb(255 214 92 / .15); } }
 .sq.check::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--hl-check) 22%, rgb(229 50 45 / .75) 48%, rgb(229 50 45 / 0) 74%); animation: glow .9s ease-in-out infinite alternate; }
 @keyframes glow { from { opacity: 1; } to { opacity: .66; } }
-.co { position: absolute; font: 700 clamp(8px, 1.900cqw, 12px)/1 var(--font-ui); color: var(--co); } .co.rank { left: 3.500%; top: 4%; } .co.file { right: 3.500%; bottom: 3%; }
 .sq .dot { position: absolute; inset: 35%; border-radius: 50%; background: rgb(16 34 42 / .42); }
 .sq .ring { position: absolute; inset: 4%; border-radius: 50%; border: .95cqw solid rgb(16 34 42 / .42); }
 .men, .arrows { position: absolute; inset: 0; pointer-events: none; } .men { isolation: isolate; overflow-x: clip; }
@@ -43,3 +42,13 @@
 .bot-face { display: block; flex: none; border-radius: var(--r-md); object-fit: cover; background: #33373c; }
 .piece-face { overflow: hidden; } .piece-face .piece-art { width: 100%; height: 100%; margin: 0; }
 .person-face { display: grid; place-items: center; flex: none; border-radius: var(--r-md); font-weight: 650; line-height: 1; } .person-face.you { background: var(--accent); color: var(--on-accent); } .person-face.w { background: #dcd8cf; color: #1a1b1e; } .person-face.b { background: #494d53; color: #f4f2ee; }
+
+/* The frame: a rendered wooden border, 5% of the whole on each side, with the coordinates set into it. */
+.framed { position: relative; width: 100%; aspect-ratio: 1; padding: 5%; background: var(--frame) center / 100% 100%; border-radius: 1.2%; container-type: inline-size; box-shadow: 0 2px 3px rgb(0 0 0 / .35), 0 14px 34px rgb(0 0 0 / .38); }
+.framed > .board { border-radius: 0; }
+.rim { position: absolute; inset: 0; color: var(--rim); opacity: .86; font: 600 clamp(9px, 2.2cqw, 16px)/1 var(--font-ui); user-select: none; -webkit-user-select: none; }
+.rim span { position: absolute; display: flex; } .rim b { flex: 1; display: grid; place-items: center; font-weight: inherit; }
+.rim .left { top: 5%; bottom: 5%; left: 0; width: 5%; flex-direction: column; } .rim .bottom { left: 5%; right: 5%; bottom: 0; height: 5%; }
+/* Flat boards: no frame, and the letters sit inside the squares. */
+.framed.flat { padding: 0; background: none; border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 22px rgb(0 0 0 / .24); } .framed.flat > .board { border-radius: inherit; }
+.co { position: absolute; font: 650 clamp(8px, 2cqw, 14px)/1 var(--font-ui); } .co.rank { left: 5%; top: 5%; } .co.file { left: 5%; bottom: 5%; } .light > .co { color: var(--sq-dark); } .dark > .co { color: var(--sq-light); }

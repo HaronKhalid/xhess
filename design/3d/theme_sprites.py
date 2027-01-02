@@ -6,7 +6,7 @@ s.render.resolution_x = s.render.resolution_y = px; s.render.image_settings.file
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.86, .9, 1, 1); bg.inputs[1].default_value = .3
 light('key', (-95, -110, 300), 95, 1.15e6, color=(1, .95, .88)); light('rim', (170, 110, 150), 80, .95e6, color=(.88, .93, 1)); light('strip', (-190, -40, 60), 50, 2.6e5); light('low', (90, -200, 70), 70, 2.4e5)
 bpy.ops.mesh.primitive_plane_add(size=900); bpy.context.object.is_shadow_catcher = True
-camera(s, 104, 26, 27 / math.cos(math.radians(26)))
+EL = 38; camera(s, 104, EL, 27 / math.cos(math.radians(EL)))  # the same high camera as the Heirloom set
 def painted():
     """One material for every paint: colour, metal and roughness come from the mesh, and hollows are darkened as on a hand-painted cast."""
     n = mats.N('painted'); a = n.new('ShaderNodeVertexColor', layer_name='Col'); b = n.new('ShaderNodeVertexColor', layer_name='Mat'); ao = n.new('ShaderNodeAmbientOcclusion', Distance=4.5); ao.samples = 6
@@ -20,5 +20,6 @@ def load(k, side):
 MAT = painted()
 if __name__ == '__main__':
     for side, c in enumerate('wb'):
+        if c not in os.environ.get('SIDES', 'wb'): continue
         s.view_settings.exposure = -.05 if c == 'w' else .45
         for k in ks: o = load(k, side); s.render.filepath = f'{os.path.abspath(out)}/{st}/{c}{k}.png'; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o)

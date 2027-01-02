@@ -1,8 +1,14 @@
 import { BOTS } from './bots';
 import type { GameRecord } from './types';
 
-export const PER_LEVEL = 5;
-export const puzzleLevel = (solved: number) => ({ level: Math.floor(solved / PER_LEVEL) + 1, into: solved % PER_LEVEL });
+/** Points needed to finish a puzzle level. Each level asks for a little more than the last. */
+export const levelSize = (level: number) => 1000 + 200 * (level - 1);
+/** Which level a puzzle score is on, and how far into it. */
+export function puzzleLevel(score: number): { level: number; into: number; size: number } {
+  let level = 1, into = Math.max(0, score);
+  while (into >= levelSize(level)) into -= levelSize(level++);
+  return { level, into, size: levelSize(level) };
+}
 
 /** Three crowns for a win on your own, two with a little help, one with more. */
 export const crownsFor = (help = 0) => (help === 0 ? 3 : help <= 2 ? 2 : 1);

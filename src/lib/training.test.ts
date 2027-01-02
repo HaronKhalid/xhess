@@ -1,8 +1,9 @@
-import raw from '../../public/puzzles.json?raw';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { BOTS } from './bots';
 import { judge } from './drill';
+import { dailyPart, dailyPuzzle } from './daily';
+import { PUZZLE_PARTS, PUZZLE_TOTAL } from './puzzleParts';
 import { stepFens } from './lessonRun';
 import { DRILLS, findDrill, LESSONS } from './lessons';
 import { BATTLE_MS, botRace, pickPuzzle, STRIKES, tally } from './race';
@@ -72,9 +73,22 @@ describe('progress', () => {
   });
 });
 
-it('ships thousands of playable puzzles with a named theme', () => {
-  const rows = JSON.parse(raw) as [string, string, string, number, string][];
-  expect(rows.length).toBeGreaterThan(4000);
+type Row = [string, string, string, number, string];
+const files = import.meta.glob('../../public/puzzles/*.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const parts = new Map(Object.entries(files).map(([f, raw]) => [Number(f.match(/(\d+)\.json$/)![1]), JSON.parse(raw) as Row[]]));
+it('ships about 30,000 playable puzzles in parts by rating, each with a named theme', () => {
+  const rows = [...parts.values()].flat();
+  expect([...parts.keys()].sort((a, b) => a - b)).toEqual(PUZZLE_PARTS);
+  expect(rows.length).toBe(PUZZLE_TOTAL); expect(rows.length).toBeGreaterThan(29000);
   expect(new Set(rows.map((r) => r[0])).size).toBe(rows.length);
-  rows.forEach((r) => { expect(THEMES[mainTheme(r[4].split(' '))]).toBeTruthy(); expect(r[2].split(' ').length % 2).toBe(0); });
+  for (const [n, list] of parts) expect(list.every((r) => Math.floor(r[3] / 100) === n)).toBe(true);
+  expect(rows.every((r) => THEMES[mainTheme(r[4].split(' '))] && r[2].split(' ').length % 2 === 0)).toBe(true);
 });
+it('finds the daily puzzle from its one part, whatever else is loaded', () => {
+  const all = [...parts].flatMap(([, l]) => l.map(([id, fen, moves, rating]) => { const [setup, ...solution] = moves.split(' '); return { id, fen, setup, solution, rating, tags: [], theme: '' } as Puzzle; }));
+  for (const day of ['2027-01-02', '2027-01-03', '2027-02-28']) {
+    const p = dailyPuzzle(all, day);
+    expect(p).toBeTruthy(); expect(dailyPuzzle(all.filter((x) => Math.floor(x.rating / 100) === dailyPart(day)), day)).toBe(p);
+  }
+});
+
